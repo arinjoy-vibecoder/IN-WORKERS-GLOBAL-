@@ -1,0 +1,6 @@
+{
+  "name": "TaskPulse Marketplace",
+  "description": "Multi-role microfreelancing marketplace connecting Workers, Employers, and Admins with task management, proof verification, wallet funding, and platform analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
