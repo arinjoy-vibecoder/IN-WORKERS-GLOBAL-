@@ -11,6 +11,7 @@ import {
   ShieldAlert, ShieldCheck, CheckCircle2, Clock, 
   Users, DollarSign, PlusCircle, AlertTriangle, ArrowUpRight 
 } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface AdminPageProps {
   currentPath: string;
@@ -113,13 +114,14 @@ export const AdminDashboardPage: React.FC<AdminPageProps> = ({ currentPath, navi
           </div>
 
           <div className="flex items-center space-x-3">
-            <button
-              onClick={() => navigate('/admin/tasks/create')}
-              className="px-5 py-3 bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-rose-500/20 text-sm transition-all flex items-center space-x-2"
+            <a
+              href="/admin/tasks/create"
+              onClick={(e) => handleNavClick(e, '/admin/tasks/create', navigate)}
+              className="px-5 py-3 bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-rose-500/20 text-sm transition-all flex items-center space-x-2 cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Create Platform Task</span>
-            </button>
+            </a>
           </div>
         </div>
 
@@ -134,17 +136,25 @@ export const AdminDashboardPage: React.FC<AdminPageProps> = ({ currentPath, navi
           <div className="bg-slate-900 border border-slate-800/80 p-5 rounded-2xl shadow-lg">
             <p className="text-xs font-semibold text-slate-400 uppercase">Pending Task Reviews</p>
             <p className="text-2xl font-extrabold text-amber-400 mt-1">{pendingTasks.length}</p>
-            <button onClick={() => navigate('/admin/tasks/pending')} className="text-[11px] font-semibold text-rose-400 hover:underline mt-2">
+            <a 
+              href="/admin/tasks/pending" 
+              onClick={(e) => handleNavClick(e, '/admin/tasks/pending', navigate)} 
+              className="text-[11px] font-semibold text-rose-400 hover:underline mt-2 inline-block cursor-pointer"
+            >
               Review Queue →
-            </button>
+            </a>
           </div>
 
           <div className="bg-slate-900 border border-slate-800/80 p-5 rounded-2xl shadow-lg">
             <p className="text-xs font-semibold text-slate-400 uppercase">Pending Withdrawals</p>
             <p className="text-2xl font-extrabold text-rose-400 mt-1">{pendingWithdrawals.length}</p>
-            <button onClick={() => navigate('/admin/withdrawals')} className="text-[11px] font-semibold text-rose-400 hover:underline mt-2">
+            <a 
+              href="/admin/withdrawals" 
+              onClick={(e) => handleNavClick(e, '/admin/withdrawals', navigate)} 
+              className="text-[11px] font-semibold text-rose-400 hover:underline mt-2 inline-block cursor-pointer"
+            >
               Process Payouts →
-            </button>
+            </a>
           </div>
 
           <div className="bg-slate-900 border border-slate-800/80 p-5 rounded-2xl shadow-lg">
@@ -168,9 +178,13 @@ export const AdminDashboardPage: React.FC<AdminPageProps> = ({ currentPath, navi
             <h3 className="text-base font-bold text-white flex items-center">
               <Clock className="w-4 h-4 mr-2 text-amber-400" /> Employer Tasks Awaiting Admin Approval
             </h3>
-            <button onClick={() => navigate('/admin/tasks/pending')} className="text-xs font-semibold text-rose-400 hover:underline">
+            <a 
+              href="/admin/tasks/pending" 
+              onClick={(e) => handleNavClick(e, '/admin/tasks/pending', navigate)} 
+              className="text-xs font-semibold text-rose-400 hover:underline cursor-pointer"
+            >
               View All Pending →
-            </button>
+            </a>
           </div>
 
           {pendingTasks.length === 0 ? (

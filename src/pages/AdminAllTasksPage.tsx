@@ -4,6 +4,7 @@ import { Task } from '../types';
 import { api } from '../lib/api';
 import { Badge } from '../components/ui/Badge';
 import { ShieldCheck, PlusCircle } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface AdminPageProps {
   currentPath: string;
@@ -27,13 +28,14 @@ export const AdminAllTasksPage: React.FC<AdminPageProps> = ({ currentPath, navig
             <p className="text-xs text-slate-400 mt-1">Complete index of Admin tasks, Employer campaigns, and completed tasks.</p>
           </div>
 
-          <button
-            onClick={() => navigate('/admin/tasks/create')}
-            className="px-5 py-2.5 bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-rose-500/20 transition-all flex items-center space-x-2"
+          <a
+            href="/admin/tasks/create"
+            onClick={(e) => handleNavClick(e, '/admin/tasks/create', navigate)}
+            className="px-5 py-2.5 bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-rose-500/20 transition-all flex items-center space-x-2 cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Create Platform Task</span>
-          </button>
+          </a>
         </div>
 
         {isLoading ? (

@@ -46,14 +46,14 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
   useEffect(() => {
     if (settings) {
       setFormData({
-        platformName: settings.platformName || 'TaskPulse Marketplace',
+        platformName: settings.platformName || 'IN Workers Global',
         logoUrl: settings.logoUrl || '',
         faviconUrl: settings.faviconUrl || '',
-        mainTagline: settings.mainTagline || 'Turn Small Tasks Into Big Income',
+        mainTagline: settings.mainTagline || 'Global Digital Work & Micro-Opportunity Platform',
         secondaryTagline: settings.secondaryTagline || 'Empowering workers worldwide with instant micro-task earning opportunities.',
-        description: settings.description || 'The next-generation database-driven microtask marketplace connecting workers and business employers.',
-        footerText: settings.footerText || 'TaskPulse Marketplace. All rights reserved.',
-        supportEmail: settings.supportEmail || 'support@taskpulse.com',
+        description: settings.description || 'Global digital workforce and micro-opportunity platform connecting workers, employers, and administrators.',
+        footerText: settings.footerText || 'IN Workers Global. All rights reserved.',
+        supportEmail: settings.supportEmail || 'support@inworkersglobal.com',
         contactPhone: settings.contactPhone || '+1 (800) 555-TASK',
         contactInformation: settings.contactInformation || 'San Francisco, CA, United States',
         platformFeePercent: settings.platformFeePercent ?? 10,
@@ -210,7 +210,7 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
                     name="platformName"
                     value={formData.platformName}
                     onChange={handleChange}
-                    placeholder="e.g. TaskPulse Marketplace"
+                    placeholder="e.g. IN Workers Global"
                     required
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 font-bold focus:outline-none focus:border-rose-500"
                   />
@@ -223,7 +223,7 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
                     name="supportEmail"
                     value={formData.supportEmail}
                     onChange={handleChange}
-                    placeholder="support@taskpulse.com"
+                    placeholder="support@inworkersglobal.com"
                     required
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 font-bold focus:outline-none focus:border-rose-500"
                   />
@@ -396,6 +396,18 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-rose-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Contact / Headquarters Information</label>
+                <input
+                  type="text"
+                  name="contactInformation"
+                  value={formData.contactInformation}
+                  onChange={handleChange}
+                  placeholder="San Francisco, CA, United States"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-rose-500"
+                />
               </div>
             </div>
           ) : (

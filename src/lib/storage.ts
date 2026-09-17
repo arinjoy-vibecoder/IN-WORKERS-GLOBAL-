@@ -159,16 +159,50 @@ export async function uploadBrandingAssetToStorage(
   const maxDimension = type === 'logo' ? 1200 : 256;
   const optimizedBlob = await optimizeImage(file, maxDimension);
 
-  // 3. Prepare storage path
+  // 3. Try server-assisted Supabase Storage upload first (uses Service Role with full storage privileges)
+  try {
+    const formData = new FormData();
+    formData.append('file', optimizedBlob, file.name);
+    formData.append('type', type);
+
+    const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+    const userStr = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+    let userId = '';
+    if (userStr) {
+      try { userId = JSON.parse(userStr)?.id || ''; } catch {}
+    }
+
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (userId) headers['X-User-Id'] = userId;
+
+    const res = await fetch('/api/admin/settings/upload-asset', {
+      method: 'POST',
+      headers,
+      body: formData
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.url) {
+        return {
+          url: data.url,
+          path: data.path || `branding/${type}_${Date.now()}`
+        };
+      }
+    }
+  } catch (backendErr) {
+    console.warn('Backend Supabase storage upload failed, attempting direct Supabase storage:', backendErr);
+  }
+
+  // 4. Fallback: Direct upload to Supabase Storage if configured
   const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
   const timestamp = Date.now();
   const folder = type === 'logo' ? 'branding/logo' : 'branding/favicon';
   const filePath = `${folder}/${type}_${timestamp}_${sanitizedName}`;
 
-  // 4. Upload directly to Supabase Storage if configured
   if (isSupabaseConfigured()) {
     try {
-      // Ensure bucket exists or try upload
       const { data, error } = await supabase.storage
         .from('platform-assets')
         .upload(filePath, optimizedBlob, {
@@ -179,28 +213,6 @@ export async function uploadBrandingAssetToStorage(
 
       if (error) {
         console.error('Supabase Storage upload error:', error);
-        
-        // Handle specific error codes/messages
-        if (error.message?.includes('bucket not found') || (error as any).status === 404) {
-          // Attempt to create bucket if missing (admin level)
-          try {
-            await supabase.storage.createBucket('platform-assets', { public: true });
-            const retry = await supabase.storage
-              .from('platform-assets')
-              .upload(filePath, optimizedBlob, { cacheControl: '3600', upsert: true });
-            if (retry.data) {
-              const { data: urlData } = supabase.storage.from('platform-assets').getPublicUrl(filePath);
-              return { url: urlData.publicUrl, path: filePath };
-            }
-          } catch (bErr) {
-            console.warn('Could not auto-create bucket:', bErr);
-          }
-        }
-
-        if (error.message?.includes('row-level security') || error.message?.includes('permission')) {
-          throw new Error("You don't have permission to upload branding assets.");
-        }
-
         throw new Error(`Upload failed: ${error.message || 'Please try again.'}`);
       }
 
@@ -212,46 +224,132 @@ export async function uploadBrandingAssetToStorage(
         };
       }
     } catch (err: any) {
-      if (err.message?.includes('permission') || err.message?.includes('too large') || err.message?.includes('Invalid file')) {
-        throw err;
-      }
-      console.warn('Supabase storage upload direct attempt failed, trying server API fallback...', err);
+      console.error('Supabase storage upload failed:', err);
+      throw new Error(err.message || 'Supabase Storage upload failed.');
     }
   }
 
-  // 5. Server storage fallback if Supabase environment variables are missing/placeholder
+  throw new Error('Supabase Storage is not configured. Please verify platform settings.');
+}
+
+/**
+ * Direct upload of submission proof file to Supabase Storage ('platform-assets')
+ */
+export async function uploadProofFileToStorage(file: File, taskId: string): Promise<UploadResult> {
+  // Try server-assisted Supabase Storage upload
   try {
     const formData = new FormData();
-    formData.append('file', optimizedBlob as Blob, file.name);
-    formData.append('type', type);
+    formData.append('file', file);
+    formData.append('folder', `proofs/${taskId}`);
 
-    const token = localStorage.getItem('taskpulse_token') || localStorage.getItem('user_id') || '';
-    const response = await fetch('/api/admin/settings/upload-asset', {
+    const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+    const userStr = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+    let userId = '';
+    if (userStr) {
+      try { userId = JSON.parse(userStr)?.id || ''; } catch {}
+    }
+
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (userId) headers['X-User-Id'] = userId;
+
+    const res = await fetch('/api/upload', {
       method: 'POST',
-      headers: {
-        'Authorization': token ? `Bearer ${token}` : '',
-        'X-User-Id': localStorage.getItem('user_id') || ''
-      },
+      headers,
       body: formData
     });
 
-    if (!response.ok) {
-      const errJson = await response.json().catch(() => ({}));
-      if (response.status === 413) {
-        throw new Error(`${type === 'logo' ? 'Logo' : 'Favicon'} is too large. Please select a smaller file.`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.url) {
+        return { url: data.url, path: data.path || `proofs/${taskId}/${file.name}` };
       }
-      throw new Error(errJson.error || `${type === 'logo' ? 'Logo' : 'Favicon'} upload failed. Please try again.`);
+    }
+  } catch (e) {
+    console.warn('Backend proof upload failed, falling back to direct:', e);
+  }
+
+  const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const timestamp = Date.now();
+  const filePath = `proofs/${taskId}/${timestamp}_${sanitizedName}`;
+
+  const { data, error } = await supabase.storage
+    .from('platform-assets')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: file.type || 'application/octet-stream'
+    });
+
+  if (error) {
+    console.error('Supabase Storage proof upload error:', error);
+    throw new Error(`Proof upload failed: ${error.message}`);
+  }
+
+  const { data: urlData } = supabase.storage.from('platform-assets').getPublicUrl(filePath);
+  return {
+    url: urlData.publicUrl,
+    path: filePath
+  };
+}
+
+/**
+ * Direct upload of task attachment to Supabase Storage ('platform-assets')
+ */
+export async function uploadTaskAttachmentToStorage(file: File): Promise<UploadResult> {
+  // Try server-assisted Supabase Storage upload
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('folder', 'attachments');
+
+    const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+    const userStr = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+    let userId = '';
+    if (userStr) {
+      try { userId = JSON.parse(userStr)?.id || ''; } catch {}
     }
 
-    const resData = await response.json();
-    return {
-      url: resData.url,
-      path: resData.path || filePath
-    };
-  } catch (netErr: any) {
-    if (netErr.message?.includes('too large') || netErr.message?.includes('permission') || netErr.message?.includes('Invalid')) {
-      throw netErr;
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (userId) headers['X-User-Id'] = userId;
+
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers,
+      body: formData
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.url) {
+        return { url: data.url, path: data.path || `attachments/${file.name}` };
+      }
     }
-    throw new Error('Upload interrupted. Please check your network connection and try again.');
+  } catch (e) {
+    console.warn('Backend attachment upload failed, falling back to direct:', e);
   }
+
+  const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const timestamp = Date.now();
+  const filePath = `attachments/${timestamp}_${sanitizedName}`;
+
+  const { data, error } = await supabase.storage
+    .from('platform-assets')
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: file.type || 'application/octet-stream'
+    });
+
+  if (error) {
+    console.error('Supabase Storage attachment upload error:', error);
+    throw new Error(`Attachment upload failed: ${error.message}`);
+  }
+
+  const { data: urlData } = supabase.storage.from('platform-assets').getPublicUrl(filePath);
+  return {
+    url: urlData.publicUrl,
+    path: filePath
+  };
 }

@@ -76,7 +76,7 @@ const AppRoutes: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-400">
         <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-xs font-semibold tracking-wide text-slate-300">Initializing TaskPulse Session...</p>
+        <p className="text-xs font-semibold tracking-wide text-slate-300">Initializing IN Workers Global Session...</p>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
+import { useSettings } from '../context/SettingsContext';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 
 interface PublicPageProps {
@@ -9,6 +10,7 @@ interface PublicPageProps {
 }
 
 export const FaqPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) => {
+  const { settings } = useSettings();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const faqs = [
@@ -18,7 +20,7 @@ export const FaqPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) =>
     },
     {
       q: "Why can't I see available tasks when logged out?",
-      a: "TaskPulse protects task details, instructions, data links, and submission portals from public scraping and unauthorized spam. Only authenticated Worker accounts can access the active Task Marketplace."
+      a: `${settings.platformName || 'IN Workers Global'} protects task details, instructions, data links, and submission portals from public scraping and unauthorized spam. Only authenticated Worker accounts can access the active Task Marketplace.`
     },
     {
       q: "What happens if an Employer rejects my submission?",
@@ -30,7 +32,7 @@ export const FaqPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) =>
     },
     {
       q: "Are Admin-created tasks different from Employer tasks?",
-      a: "Admin-created tasks are platform-verified tasks sponsored directly by TaskPulse. They carry the 'Platform Verified' badge and go through the exact same worker marketplace and payout engine."
+      a: `Admin-created tasks are platform-verified tasks sponsored directly by ${settings.platformName || 'IN Workers Global'}. They carry the 'Platform Verified' badge and go through the exact same worker marketplace and payout engine.`
     }
   ];
 
@@ -42,7 +44,7 @@ export const FaqPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) =>
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center space-y-3">
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white">Frequently Asked Questions</h1>
-            <p className="text-base text-slate-400">Everything you need to know about TaskPulse.</p>
+            <p className="text-base text-slate-400">Everything you need to know about {settings.platformName || 'IN Workers Global'}.</p>
           </div>
 
           <div className="space-y-4">

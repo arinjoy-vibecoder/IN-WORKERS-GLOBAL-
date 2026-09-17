@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
+import { useSettings } from '../context/SettingsContext';
 import { DollarSign, CheckCircle2, ShieldCheck, Zap } from 'lucide-react';
 
 interface PublicPageProps {
@@ -9,6 +10,12 @@ interface PublicPageProps {
 }
 
 export const PricingPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) => {
+  const { settings } = useSettings();
+  const feePercent = settings.platformFeePercent ?? 10;
+  const minWithdrawal = settings.minWithdrawalAmount ?? 10;
+  const sampleFee = (50 * (feePercent / 100)).toFixed(2);
+  const sampleTotal = (50 + (50 * (feePercent / 100))).toFixed(2);
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar currentPath={currentPath} navigate={navigate} />
@@ -18,7 +25,7 @@ export const PricingPage: React.FC<PublicPageProps> = ({ currentPath, navigate }
           <div className="text-center space-y-3">
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white">Transparent Platform Pricing</h1>
             <p className="text-base text-slate-400 max-w-xl mx-auto">
-              No hidden fees. Workers earn 100% of the stated reward. Employers pay a simple 10% platform service fee upon funding.
+              No hidden fees. Workers earn 100% of the stated reward. Employers pay a simple {feePercent}% platform service fee upon funding.
             </p>
           </div>
 
@@ -35,7 +42,7 @@ export const PricingPage: React.FC<PublicPageProps> = ({ currentPath, navigate }
                 <li className="flex items-center"><CheckCircle2 className="w-4 h-4 text-emerald-400 mr-2" /> Free account creation</li>
                 <li className="flex items-center"><CheckCircle2 className="w-4 h-4 text-emerald-400 mr-2" /> Unlocked withdrawable balance upon approval</li>
                 <li className="flex items-center"><CheckCircle2 className="w-4 h-4 text-emerald-400 mr-2" /> Flexible payouts via PayPal, Bank, Wise, Crypto</li>
-                <li className="flex items-center"><CheckCircle2 className="w-4 h-4 text-emerald-400 mr-2" /> Minimum withdrawal starting at $10.00</li>
+                <li className="flex items-center"><CheckCircle2 className="w-4 h-4 text-emerald-400 mr-2" /> Minimum withdrawal starting at ${minWithdrawal.toFixed(2)}</li>
               </ul>
             </div>
 
@@ -44,7 +51,7 @@ export const PricingPage: React.FC<PublicPageProps> = ({ currentPath, navigate }
               <div className="inline-flex items-center px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs font-bold mb-4">
                 For Employers
               </div>
-              <h3 className="text-2xl font-bold text-white mb-2">10% Platform Service Fee</h3>
+              <h3 className="text-2xl font-bold text-white mb-2">{feePercent}% Platform Service Fee</h3>
               <p className="text-sm text-slate-400 mb-6">Applied transparently when creating task budget.</p>
 
               <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs space-y-2 mb-6">
@@ -53,12 +60,12 @@ export const PricingPage: React.FC<PublicPageProps> = ({ currentPath, navigate }
                   <span>$50.00</span>
                 </div>
                 <div className="flex justify-between text-slate-300">
-                  <span>Platform Service Fee (10%):</span>
-                  <span>$5.00</span>
+                  <span>Platform Service Fee ({feePercent}%):</span>
+                  <span>${sampleFee}</span>
                 </div>
                 <div className="flex justify-between font-bold text-emerald-400 pt-2 border-t border-slate-800">
                   <span>Total Task Budget Required:</span>
-                  <span>$55.00</span>
+                  <span>${sampleTotal}</span>
                 </div>
               </div>
 

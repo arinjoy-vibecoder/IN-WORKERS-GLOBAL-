@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
+import { useSettings } from '../context/SettingsContext';
 import { ShieldCheck, Target, Award, Users, Lock, Globe } from 'lucide-react';
 
 interface PublicPageProps {
@@ -9,6 +10,8 @@ interface PublicPageProps {
 }
 
 export const AboutPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) => {
+  const { settings } = useSettings();
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <Navbar currentPath={currentPath} navigate={navigate} />
@@ -17,9 +20,9 @@ export const AboutPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           {/* Header */}
           <div className="text-center space-y-4">
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">About TaskPulse Marketplace</h1>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">About {settings.platformName || 'IN Workers Global'}</h1>
             <p className="text-base text-slate-400 max-w-2xl mx-auto">
-              Empowering global remote workers and accelerating business workflows through a secure, structured microfreelancing task ecosystem.
+              {settings.secondaryTagline || 'Empowering global remote workers and accelerating business workflows through a secure, structured microfreelancing task ecosystem.'}
             </p>
           </div>
 
@@ -63,7 +66,7 @@ export const AboutPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) 
               Strict Platform Verification & Quality Standards
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">
-              TaskPulse enforces strict anti-spam guidelines, automated rate limits, and administrative review workflows for employer tasks and worker withdrawals. We protect data privacy and ensure all submissions are evaluated fairly according to explicit task guidelines.
+              {settings.platformName || 'IN Workers Global'} enforces strict anti-spam guidelines, automated rate limits, and administrative review workflows for employer tasks and worker withdrawals. We protect data privacy and ensure all submissions are evaluated fairly according to explicit task guidelines.
             </p>
           </div>
         </div>

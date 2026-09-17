@@ -5,6 +5,7 @@ import { useToast } from '../context/NotificationContext';
 import { TaskCategory } from '../types';
 import { api } from '../lib/api';
 import { ShieldCheck, PlusCircle, DollarSign, Users } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface AdminPageProps {
   currentPath: string;
@@ -72,7 +73,7 @@ export const AdminCreateTaskPage: React.FC<AdminPageProps> = ({ currentPath, nav
       <div className="max-w-4xl space-y-6 animate-fade-in">
         <div>
           <h1 className="text-2xl font-extrabold text-white">Create Platform Verified Task</h1>
-          <p className="text-xs text-slate-400 mt-1">Directly publish TaskPulse-sponsored micro-tasks to all workers.</p>
+          <p className="text-xs text-slate-400 mt-1">Directly publish IN Workers Global-sponsored micro-tasks to all workers.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl">
@@ -169,13 +170,13 @@ export const AdminCreateTaskPage: React.FC<AdminPageProps> = ({ currentPath, nav
           </div>
 
           <div className="pt-4 border-t border-slate-800 flex justify-end space-x-3">
-            <button
-              type="button"
-              onClick={() => navigate('/admin/tasks/all')}
-              className="px-5 py-2.5 text-xs font-semibold text-slate-400 hover:bg-slate-800 rounded-xl"
+            <a
+              href="/admin/tasks/all"
+              onClick={(e) => handleNavClick(e, '/admin/tasks/all', navigate)}
+              className="px-5 py-2.5 text-xs font-semibold text-slate-400 hover:bg-slate-800 rounded-xl cursor-pointer inline-flex items-center"
             >
               Cancel
-            </button>
+            </a>
             <button
               type="submit"
               disabled={isSubmitting}

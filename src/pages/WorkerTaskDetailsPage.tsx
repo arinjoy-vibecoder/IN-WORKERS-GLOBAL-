@@ -9,6 +9,7 @@ import {
   ArrowLeft, Clock, DollarSign, ShieldCheck, CheckCircle2, 
   Send, AlertTriangle, FileText, Award, Layers 
 } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface WorkerPageProps {
   currentPath: string;
@@ -70,12 +71,13 @@ export const WorkerTaskDetailsPage: React.FC<WorkerPageProps> = ({ currentPath, 
     <WorkerLayout currentPath={currentPath} navigate={navigate}>
       <div className="max-w-4xl space-y-6 animate-fade-in">
         {/* Back Button */}
-        <button
-          onClick={() => navigate('/worker/tasks')}
-          className="inline-flex items-center text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+        <a
+          href="/worker/tasks"
+          onClick={(e) => handleNavClick(e, '/worker/tasks', navigate)}
+          className="inline-flex items-center text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Marketplace
-        </button>
+        </a>
 
         {/* Task Header Box */}
         <div className="bg-slate-900 border border-slate-800/90 rounded-3xl p-6 sm:p-8 space-y-4 shadow-xl">

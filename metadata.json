@@ -1,6 +1,6 @@
 {
-  "name": "TaskPulse Marketplace",
-  "description": "Multi-role microfreelancing marketplace connecting Workers, Employers, and Admins with task management, proof verification, wallet funding, and platform analytics.",
+  "name": "IN Workers Global",
+  "description": "Global digital workforce and micro-opportunity platform connecting workers, employers, and administrators worldwide with escrow-protected task fulfillment, proof verification, and instant withdrawals.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

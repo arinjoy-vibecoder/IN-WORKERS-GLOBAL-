@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/NotificationContext';
-import { ShieldCheck, Lock, Mail, ArrowRight, KeyRound, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, ArrowRight, KeyRound, AlertTriangle, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { api } from '../lib/api';
+import { handleNavClick } from '../lib/nav';
 
 interface AdminLoginPageProps {
   currentPath: string;
@@ -45,6 +46,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
         setIsChangingPassword(true);
         showToast('First Login Requirement', 'Initial Super Admin password must be updated.', 'info');
       } else {
+        localStorage.setItem('inworkers_user', JSON.stringify(data.user));
+        localStorage.setItem('inworkers_token', data.token);
         localStorage.setItem('taskpulse_user', JSON.stringify(data.user));
         localStorage.setItem('taskpulse_token', data.token);
         await refreshUser();
@@ -72,6 +75,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
     setIsLoading(true);
     try {
       const data = await api.changeAdminPassword(tempToken, newPassword);
+      localStorage.setItem('inworkers_user', JSON.stringify(data.user));
+      localStorage.setItem('inworkers_token', data.token);
       localStorage.setItem('taskpulse_user', JSON.stringify(data.user));
       localStorage.setItem('taskpulse_token', data.token);
       await refreshUser();
@@ -196,8 +201,19 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
           </div>
         )}
 
-        <div className="pt-4 border-t border-slate-800/80 text-center text-[11px] text-slate-500">
-          Unauthorized administrative access attempts are logged and reported with security metadata.
+        <div className="pt-4 border-t border-slate-800/80 text-center space-y-2">
+          <div className="text-[11px] text-slate-500">
+            Unauthorized administrative access attempts are logged and reported with security metadata.
+          </div>
+          <div>
+            <a
+              href="/"
+              onClick={(e) => handleNavClick(e, '/', navigate)}
+              className="inline-flex items-center text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Return to Homepage
+            </a>
+          </div>
         </div>
       </div>
     </div>

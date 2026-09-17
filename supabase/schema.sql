@@ -278,11 +278,16 @@ CREATE POLICY "Admin update platform settings" ON public.platform_settings
   );
 
 -- Profiles Policies
-CREATE POLICY "Profiles viewable by authenticated users" ON public.profiles
-  FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "Profiles viewable by anyone" ON public.profiles
+  FOR SELECT USING (true);
+
+CREATE POLICY "Users insert own profile" ON public.profiles
+  FOR INSERT WITH CHECK (auth.uid() = id OR auth.role() = 'authenticated');
 
 CREATE POLICY "Users edit own profile" ON public.profiles
-  FOR UPDATE USING (auth.uid() = id);
+  FOR UPDATE USING (auth.uid() = id OR EXISTS (
+    SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND (p.role = 'admin' OR p.role = 'super_admin')
+  ));
 
 -- Worker Profiles Policies
 CREATE POLICY "Worker profiles viewable by all authenticated" ON public.worker_profiles
@@ -305,31 +310,51 @@ CREATE POLICY "Employers insert own profile" ON public.employer_profiles
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 -- Tasks Policies
-CREATE POLICY "Published tasks are readable by all" ON public.tasks
-  FOR SELECT USING (status = 'published' OR auth.uid() = creator_id);
+CREATE POLICY "Tasks readable by all" ON public.tasks
+  FOR SELECT USING (status = 'published' OR auth.uid() = creator_id OR EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
 
 CREATE POLICY "Employers and Admins create tasks" ON public.tasks
-  FOR INSERT WITH CHECK (auth.uid() = creator_id);
+  FOR INSERT WITH CHECK (auth.uid() = creator_id OR auth.role() = 'authenticated');
 
-CREATE POLICY "Creators update own tasks" ON public.tasks
-  FOR UPDATE USING (auth.uid() = creator_id);
+CREATE POLICY "Creators and admins update own tasks" ON public.tasks
+  FOR UPDATE USING (auth.uid() = creator_id OR EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
+
+CREATE POLICY "Creators and admins delete tasks" ON public.tasks
+  FOR DELETE USING (auth.uid() = creator_id OR EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
 
 -- Task Submissions Policies
-CREATE POLICY "Submissions viewable by worker or employer" ON public.task_submissions
-  FOR SELECT USING (auth.uid() = worker_id OR auth.uid() = employer_id);
+CREATE POLICY "Submissions viewable by worker, employer, or admin" ON public.task_submissions
+  FOR SELECT USING (auth.uid() = worker_id OR auth.uid() = employer_id OR EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
 
 CREATE POLICY "Workers create task submissions" ON public.task_submissions
-  FOR INSERT WITH CHECK (auth.uid() = worker_id);
+  FOR INSERT WITH CHECK (auth.uid() = worker_id OR auth.role() = 'authenticated');
 
-CREATE POLICY "Employers update submission status" ON public.task_submissions
-  FOR UPDATE USING (auth.uid() = employer_id OR auth.uid() = worker_id);
+CREATE POLICY "Employers and admins update submission status" ON public.task_submissions
+  FOR UPDATE USING (auth.uid() = employer_id OR auth.uid() = worker_id OR EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
 
 -- Withdrawals Policies
-CREATE POLICY "Workers view own withdrawals" ON public.withdrawals
-  FOR SELECT USING (auth.uid() = worker_id);
+CREATE POLICY "Workers and admins view withdrawals" ON public.withdrawals
+  FOR SELECT USING (auth.uid() = worker_id OR EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
 
 CREATE POLICY "Workers insert withdrawal requests" ON public.withdrawals
-  FOR INSERT WITH CHECK (auth.uid() = worker_id);
+  FOR INSERT WITH CHECK (auth.uid() = worker_id OR auth.role() = 'authenticated');
+
+CREATE POLICY "Admins update withdrawals" ON public.withdrawals
+  FOR UPDATE USING (EXISTS (
+    SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND (profiles.role = 'admin' OR profiles.role = 'super_admin')
+  ));
 
 -- Notifications Policies
 CREATE POLICY "Users view own notifications" ON public.notifications

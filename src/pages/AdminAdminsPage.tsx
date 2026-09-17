@@ -275,7 +275,7 @@ export const AdminAdminsPage: React.FC<AdminPageProps> = ({ currentPath, navigat
                     type="email"
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
-                    placeholder="david@taskpulse.com"
+                    placeholder="david@inworkersglobal.com"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-rose-500"
                   />
                 </div>

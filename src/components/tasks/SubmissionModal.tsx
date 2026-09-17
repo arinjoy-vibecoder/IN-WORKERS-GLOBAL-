@@ -3,7 +3,8 @@ import { Task } from '../../types';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../../context/NotificationContext';
 import { api } from '../../lib/api';
-import { Send, Upload, Link, FileText, CheckCircle2 } from 'lucide-react';
+import { uploadProofFileToStorage } from '../../lib/storage';
+import { Send, Upload, Link, FileText, CheckCircle2, Loader2 } from 'lucide-react';
 
 interface SubmissionModalProps {
   isOpen: boolean;
@@ -23,6 +24,23 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
   const [proofUrl, setProofUrl] = useState('');
   const [proofFileUrl, setProofFileUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    try {
+      const result = await uploadProofFileToStorage(file, task.id);
+      setProofFileUrl(result.url);
+      showToast('File Uploaded', 'Proof asset saved to Supabase Storage', 'success');
+    } catch (err: any) {
+      showToast('Upload Failed', err.message, 'error');
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +51,10 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
     }
     if (task.proofType === 'url' && !proofUrl.trim()) {
       showToast('Validation Error', 'Please enter a valid submission URL', 'error');
+      return;
+    }
+    if ((task.proofType === 'screenshot' || task.proofType === 'document') && !proofFileUrl.trim()) {
+      showToast('Validation Error', 'Please upload your proof file or paste a proof link', 'error');
       return;
     }
 
@@ -101,22 +123,59 @@ export const SubmissionModal: React.FC<SubmissionModalProps> = ({
           </div>
         )}
 
-        {(task.proofType === 'screenshot' || task.proofType === 'document') && (
-          <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1.5 flex items-center">
+        {(task.proofType === 'screenshot' || task.proofType === 'document' || task.proofType === 'mixed') && (
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-200 mb-1 flex items-center">
               <Upload className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
-              Upload / Image File URL
+              Upload Proof Screenshot or Document *
             </label>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <label className="flex-1 cursor-pointer bg-slate-950 hover:bg-slate-900 border border-dashed border-slate-700 hover:border-emerald-500 rounded-xl p-3 text-center transition-colors">
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleFileUpload}
+                  disabled={isUploading}
+                  className="hidden"
+                />
+                <span className="text-xs text-slate-300 flex items-center justify-center">
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin text-emerald-400" />
+                      Uploading to Supabase Storage...
+                    </>
+                  ) : proofFileUrl ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-400" />
+                      File Uploaded to Storage! Click to replace
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4 mr-2 text-slate-400" />
+                      Select Screenshot / Image from Device
+                    </>
+                  )}
+                </span>
+              </label>
+            </div>
+            {proofFileUrl && (
+              <div className="bg-slate-950 border border-emerald-500/30 rounded-lg p-2 flex items-center justify-between text-[11px] text-emerald-300 break-all">
+                <span className="truncate mr-2 font-mono">{proofFileUrl}</span>
+                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded uppercase font-bold shrink-0">Saved</span>
+              </div>
+            )}
+            <div className="relative flex py-1 items-center">
+              <div className="flex-grow border-t border-slate-800"></div>
+              <span className="flex-shrink mx-2 text-[10px] text-slate-500 uppercase">Or provide direct URL</span>
+              <div className="flex-grow border-t border-slate-800"></div>
+            </div>
             <input
               type="text"
               value={proofFileUrl}
               onChange={(e) => setProofFileUrl(e.target.value)}
-              placeholder="https://images.unsplash.com/... or paste image URL"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              placeholder="https://... or paste external link"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
             />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Supports PNG, JPG, PDF, or direct cloud image link.
-            </p>
           </div>
         )}
 

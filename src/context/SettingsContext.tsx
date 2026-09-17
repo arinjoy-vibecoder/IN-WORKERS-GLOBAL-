@@ -10,14 +10,14 @@ interface SettingsContextType {
 }
 
 const defaultSettings: PlatformSettings = {
-  platformName: 'TaskPulse Marketplace',
+  platformName: 'IN Workers Global',
   logoUrl: '',
   faviconUrl: '',
-  mainTagline: 'Turn Small Tasks Into Big Income',
-  secondaryTagline: 'Empowering workers worldwide with instant micro-task earning opportunities.',
-  description: 'The next-generation database-driven microtask marketplace connecting workers and business employers.',
-  footerText: 'TaskPulse Marketplace. All rights reserved.',
-  supportEmail: 'support@taskpulse.com',
+  mainTagline: 'Global Digital Work & Micro-Opportunity Platform',
+  secondaryTagline: 'Connecting skilled talent worldwide with verified enterprise micro-tasks and instant payouts.',
+  description: 'IN Workers Global connects people worldwide with legitimate digital micro-tasks, AI data annotation, research, and verifiable digital opportunities.',
+  footerText: 'IN Workers Global. All rights reserved.',
+  supportEmail: 'support@inworkersglobal.com',
   contactPhone: '+1 (800) 555-TASK',
   contactInformation: 'San Francisco, CA, United States',
   platformFeePercent: 10,

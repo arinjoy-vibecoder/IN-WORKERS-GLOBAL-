@@ -16,7 +16,7 @@ export const HowItWorksPage: React.FC<PublicPageProps> = ({ currentPath, navigat
       <main className="flex-1 py-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
           <div className="text-center space-y-3">
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">How TaskPulse Works</h1>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">How IN Workers Global Works</h1>
             <p className="text-base text-slate-400 max-w-xl mx-auto">
               A transparent look at the complete lifecycle for Workers earning rewards and Employers running micro-tasks.
             </p>

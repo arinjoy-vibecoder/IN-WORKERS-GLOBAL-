@@ -4,6 +4,7 @@ import { Footer } from '../components/layout/Footer';
 import { TaskCategory } from '../types';
 import { api } from '../lib/api';
 import { Cpu, Search, Database, Image, FileText, CheckSquare, Share2, Tag, Lock, ArrowRight } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface PublicPageProps {
   currentPath: string;
@@ -39,7 +40,7 @@ export const CategoriesPage: React.FC<PublicPageProps> = ({ currentPath, navigat
           <div className="text-center space-y-3">
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white">Task Categories</h1>
             <p className="text-base text-slate-400 max-w-xl mx-auto">
-              TaskPulse categorizes work to help workers find tasks matched to their skills and experience.
+              IN Workers Global categorizes work to help workers find tasks matched to their skills and experience.
             </p>
           </div>
 
@@ -61,12 +62,13 @@ export const CategoriesPage: React.FC<PublicPageProps> = ({ currentPath, navigat
                       <Lock className="w-3.5 h-3.5 mr-1 text-slate-500" />
                       Tasks require login
                     </span>
-                    <button
-                      onClick={() => navigate('/login')}
-                      className="text-emerald-400 font-semibold hover:underline inline-flex items-center"
+                    <a
+                      href="/login"
+                      onClick={(e) => handleNavClick(e, '/login', navigate)}
+                      className="text-emerald-400 font-semibold hover:underline inline-flex items-center cursor-pointer"
                     >
                       Login to Browse <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                    </button>
+                    </a>
                   </div>
                 </div>
               );

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
 import { 
   ShieldCheck, LayoutDashboard, ListChecks, PlusCircle, Clock, 
   CheckSquare, UserCheck, Briefcase, CreditCard, Receipt, 
   Tags, AlertTriangle, Megaphone, Settings, FileText, LogOut, Menu, X, Shield 
 } from 'lucide-react';
+import { handleNavClick } from '../../lib/nav';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -14,6 +16,7 @@ interface AdminLayoutProps {
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, currentPath, navigate }) => {
   const { user, logout } = useAuth();
+  const { settings } = useSettings();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const menuItems = [
@@ -38,13 +41,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, currentPath,
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
       {/* Mobile Top Header */}
       <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-rose-900/40">
-        <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/admin/dashboard')}>
+        <a 
+          href="/admin/dashboard"
+          onClick={(e) => handleNavClick(e, '/admin/dashboard', navigate)}
+          className="flex items-center space-x-2 cursor-pointer"
+        >
           <div className="w-8 h-8 rounded-lg bg-rose-500 flex items-center justify-center">
             <ShieldCheck className="w-4 h-4 text-slate-950 font-bold" />
           </div>
           <span className="font-bold text-white text-base">Admin Panel</span>
-        </div>
-        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300">
+        </a>
+        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300 cursor-pointer">
           {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
@@ -55,18 +62,27 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, currentPath,
       } flex flex-col justify-between p-4`}>
         <div>
           {/* Brand header */}
-          <div 
-            onClick={() => navigate('/admin/dashboard')} 
-            className="flex items-center space-x-3 px-3 py-4 cursor-pointer mb-4 border-b border-rose-900/30"
+          <a 
+            href="/admin/dashboard"
+            onClick={(e) => handleNavClick(e, '/admin/dashboard', navigate)} 
+            className="flex items-center space-x-3 px-3 py-4 cursor-pointer mb-4 border-b border-rose-900/30 block"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
-              <ShieldCheck className="w-5 h-5 text-slate-950 font-bold" />
-            </div>
-            <div>
-              <span className="text-lg font-bold text-white">TaskPulse</span>
+            {settings.logoUrl ? (
+              <img 
+                src={settings.logoUrl} 
+                alt={settings.platformName} 
+                className="w-9 h-9 object-contain rounded-lg shrink-0 bg-slate-950 p-1 border border-rose-900/40"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/20 shrink-0">
+                <ShieldCheck className="w-5 h-5 text-slate-950 font-bold" />
+              </div>
+            )}
+            <div className="overflow-hidden">
+              <span className="text-lg font-bold text-white truncate block">{settings.platformName || 'IN Workers Global'}</span>
               <span className="block text-[10px] text-rose-400 uppercase tracking-widest font-semibold">Admin Command</span>
             </div>
-          </div>
+          </a>
 
           {/* Admin User Badge */}
           <div className="bg-rose-950/40 border border-rose-800/40 rounded-xl p-3 mb-4 flex items-center space-x-2">
@@ -80,10 +96,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, currentPath,
               const Icon = item.icon;
               const isActive = currentPath === item.path || (item.path !== '/admin/dashboard' && currentPath.startsWith(item.path));
               return (
-                <button
+                <a
                   key={item.path}
-                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                  className={`flex items-center w-full px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                  href={item.path}
+                  onClick={(e) => { 
+                    handleNavClick(e, item.path, navigate); 
+                    setSidebarOpen(false); 
+                  }}
+                  className={`flex items-center w-full px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
                     isActive
                       ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold shadow-sm'
                       : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
@@ -91,7 +111,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, currentPath,
                 >
                   <Icon className={`w-4 h-4 mr-2.5 ${isActive ? 'text-rose-400' : 'text-slate-500'}`} />
                   <span>{item.label}</span>
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -101,7 +121,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, currentPath,
         <div className="pt-3 border-t border-slate-800">
           <button
             onClick={() => { logout(); navigate('/admin/login'); }}
-            className="flex items-center w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+            className="flex items-center w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4 mr-2.5 text-rose-400" />
             <span>Admin Sign Out</span>

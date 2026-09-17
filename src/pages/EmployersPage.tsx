@@ -2,6 +2,7 @@ import React from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
 import { Briefcase, CheckCircle2, ShieldCheck, Zap, Users, BarChart3, Lock, ArrowRight } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface PublicPageProps {
   currentPath: string;
@@ -27,12 +28,13 @@ export const EmployersPage: React.FC<PublicPageProps> = ({ currentPath, navigate
               Post tasks for AI training datasets, web research, survey responses, or transcription. Pay only for verified, approved completions.
             </p>
             <div className="pt-2">
-              <button
-                onClick={() => navigate('/register')}
-                className="px-6 py-3 bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold rounded-xl shadow-lg transition-all"
+              <a
+                href="/register"
+                onClick={(e) => handleNavClick(e, '/register', navigate)}
+                className="inline-block px-6 py-3 bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold rounded-xl shadow-lg transition-all cursor-pointer"
               >
                 Create Employer Account
-              </button>
+              </a>
             </div>
           </div>
 

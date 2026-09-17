@@ -7,6 +7,7 @@ import {
   DollarSign, Clock, CheckCircle2, AlertCircle, ArrowUpRight, 
   Search, Award, TrendingUp, Sparkles, Send, ShieldCheck 
 } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface WorkerPageProps {
   currentPath: string;
@@ -56,13 +57,14 @@ export const WorkerDashboardPage: React.FC<WorkerPageProps> = ({ currentPath, na
           </div>
 
           <div className="flex items-center space-x-3 w-full sm:w-auto relative z-10">
-            <button
-              onClick={() => navigate('/worker/tasks')}
-              className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-emerald-500/20 text-sm transition-all hover:scale-105 flex items-center justify-center space-x-2 w-full sm:w-auto"
+            <a
+              href="/worker/tasks"
+              onClick={(e) => handleNavClick(e, '/worker/tasks', navigate)}
+              className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-emerald-500/20 text-sm transition-all hover:scale-105 flex items-center justify-center space-x-2 w-full sm:w-auto cursor-pointer"
             >
               <Search className="w-4 h-4" />
               <span>Browse Marketplace</span>
-            </button>
+            </a>
           </div>
         </div>
 
@@ -74,12 +76,13 @@ export const WorkerDashboardPage: React.FC<WorkerPageProps> = ({ currentPath, na
               <DollarSign className="w-4 h-4 text-emerald-400" />
             </div>
             <p className="text-2xl font-extrabold text-white">${profile?.availableBalance.toFixed(2) || '0.00'}</p>
-            <button 
-              onClick={() => navigate('/worker/withdrawals')}
-              className="text-[11px] font-semibold text-emerald-400 hover:underline mt-2 inline-flex items-center"
+            <a 
+              href="/worker/withdrawals"
+              onClick={(e) => handleNavClick(e, '/worker/withdrawals', navigate)}
+              className="text-[11px] font-semibold text-emerald-400 hover:underline mt-2 inline-flex items-center cursor-pointer"
             >
               Request Withdrawal →
-            </button>
+            </a>
           </div>
 
           <div className="bg-slate-900 border border-slate-800/80 p-5 rounded-2xl shadow-lg">
@@ -128,9 +131,13 @@ export const WorkerDashboardPage: React.FC<WorkerPageProps> = ({ currentPath, na
         <div className="bg-slate-900 border border-slate-800/80 p-6 rounded-3xl shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-white">Recommended Available Tasks</h3>
-            <button onClick={() => navigate('/worker/tasks')} className="text-xs font-semibold text-emerald-400 hover:underline">
+            <a 
+              href="/worker/tasks" 
+              onClick={(e) => handleNavClick(e, '/worker/tasks', navigate)} 
+              className="text-xs font-semibold text-emerald-400 hover:underline cursor-pointer"
+            >
               View All Tasks →
-            </button>
+            </a>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -145,12 +152,13 @@ export const WorkerDashboardPage: React.FC<WorkerPageProps> = ({ currentPath, na
                 </div>
                 <div className="pt-3 mt-3 border-t border-slate-800/80 flex items-center justify-between">
                   <span className="text-sm font-bold text-emerald-400">${t.rewardPerWorker.toFixed(2)}</span>
-                  <button 
-                    onClick={() => navigate(`/worker/tasks/${t.id}`)}
-                    className="px-3 py-1 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 text-xs font-semibold rounded-lg transition-colors"
+                  <a 
+                    href={`/worker/tasks/${t.id}`}
+                    onClick={(e) => handleNavClick(e, `/worker/tasks/${t.id}`, navigate)}
+                    className="px-3 py-1 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                   >
                     Start Task
-                  </button>
+                  </a>
                 </div>
               </div>
             ))}

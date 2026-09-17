@@ -11,6 +11,7 @@ import {
   Building2, PlusCircle, CheckCircle, Clock, Wallet, 
   TrendingUp, Users, ArrowUpRight, Check, X, RotateCcw 
 } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface EmployerPageProps {
   currentPath: string;
@@ -105,13 +106,14 @@ export const EmployerDashboardPage: React.FC<EmployerPageProps> = ({ currentPath
           </div>
 
           <div className="flex items-center space-x-3">
-            <button
-              onClick={() => navigate('/employer/tasks/create')}
-              className="px-5 py-3 bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-blue-500/20 text-sm transition-all hover:scale-105 flex items-center space-x-2"
+            <a
+              href="/employer/tasks/create"
+              onClick={(e) => handleNavClick(e, '/employer/tasks/create', navigate)}
+              className="px-5 py-3 bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-blue-500/20 text-sm transition-all hover:scale-105 flex items-center space-x-2 cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Create New Task</span>
-            </button>
+            </a>
           </div>
         </div>
 
@@ -120,9 +122,13 @@ export const EmployerDashboardPage: React.FC<EmployerPageProps> = ({ currentPath
           <div className="bg-slate-900 border border-slate-800/80 p-5 rounded-2xl shadow-lg">
             <p className="text-xs font-semibold text-slate-400 uppercase">Wallet Available</p>
             <p className="text-2xl font-extrabold text-emerald-400 mt-1">${profile?.walletBalance.toFixed(2) || '0.00'}</p>
-            <button onClick={() => navigate('/employer/wallet')} className="text-[11px] font-semibold text-blue-400 hover:underline mt-2">
+            <a 
+              href="/employer/wallet" 
+              onClick={(e) => handleNavClick(e, '/employer/wallet', navigate)} 
+              className="text-[11px] font-semibold text-blue-400 hover:underline mt-2 inline-block cursor-pointer"
+            >
               + Fund Wallet
-            </button>
+            </a>
           </div>
 
           <div className="bg-slate-900 border border-slate-800/80 p-5 rounded-2xl shadow-lg">
@@ -158,9 +164,13 @@ export const EmployerDashboardPage: React.FC<EmployerPageProps> = ({ currentPath
             <h3 className="text-base font-bold text-white flex items-center">
               <Clock className="w-4 h-4 mr-2 text-amber-400" /> Worker Submissions Awaiting Approval
             </h3>
-            <button onClick={() => navigate('/employer/submissions')} className="text-xs font-semibold text-blue-400 hover:underline">
+            <a 
+              href="/employer/submissions" 
+              onClick={(e) => handleNavClick(e, '/employer/submissions', navigate)} 
+              className="text-xs font-semibold text-blue-400 hover:underline cursor-pointer"
+            >
               View All Submissions →
-            </button>
+            </a>
           </div>
 
           {pendingSubmissions.length === 0 ? (

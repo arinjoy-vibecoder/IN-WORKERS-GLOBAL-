@@ -1,326 +1,720 @@
-import { User, Task, TaskSubmission, WalletTransaction, WithdrawalRequest, Notification, TaskCategory, Report, PlatformSettings, AuditLog } from '../types';
+import { 
+  User, Task, TaskSubmission, WalletTransaction, WithdrawalRequest, 
+  Notification, TaskCategory, Report, PlatformSettings, AuditLog, 
+  UserRole, SubmissionStatus, TaskStatus, WithdrawalStatus
+} from '../types';
 
-function getHeaders() {
-  const storedUser = localStorage.getItem('taskpulse_user');
-  const token = localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+// ============================================================================
+// DATA NORMALIZATION & MAPPERS
+// Normalizes both camelCase and snake_case backend payloads safely
+// ============================================================================
+
+export function mapDbToTask(row: any): Task {
+  if (!row) throw new Error('Task payload is null or undefined');
+  return {
+    id: row.id,
+    title: row.title || 'Untitled Task',
+    categoryId: row.categoryId || row.category_id || '',
+    categoryName: row.categoryName || row.category_name || 'General',
+    creatorId: row.creatorId || row.creator_id || '',
+    creatorName: row.creatorName || row.creator_name || 'IN Workers Global Platform',
+    creatorRole: row.creatorRole || row.creator_role || 'employer',
+    isPlatformTask: !!(row.isPlatformTask ?? row.is_platform_task),
+    description: row.description || '',
+    instructions: row.instructions || '',
+    rewardPerWorker: Number(row.rewardPerWorker ?? row.reward_per_worker ?? 0),
+    totalSlots: Number(row.totalSlots ?? row.total_slots ?? 1),
+    availableSlots: Number(row.availableSlots ?? row.available_slots ?? row.totalSlots ?? 1),
+    assignedSlots: Number(row.assignedSlots ?? row.assigned_slots ?? 0),
+    completedSlots: Number(row.completedSlots ?? row.completed_slots ?? 0),
+    totalBudget: Number(row.totalBudget ?? row.total_budget ?? 0),
+    estimatedTimeMinutes: Number(row.estimatedTimeMinutes ?? row.estimated_time_minutes ?? 10),
+    difficulty: row.difficulty || 'Easy',
+    deadline: row.deadline || new Date(Date.now() + 7 * 86400000).toISOString(),
+    proofType: row.proofType || row.proof_type || 'text',
+    proofInstructions: row.proofInstructions || row.proof_instructions || '',
+    requiredSkills: Array.isArray(row.requiredSkills || row.required_skills) ? (row.requiredSkills || row.required_skills) : [],
+    status: (row.status as TaskStatus) || 'published',
+    rejectionReason: row.rejectionReason || row.rejection_reason,
+    attachments: Array.isArray(row.attachments) ? row.attachments : [],
+    createdAt: row.createdAt || row.created_at || new Date().toISOString(),
+    updatedAt: row.updatedAt || row.updated_at || new Date().toISOString(),
+  };
+}
+
+export function mapDbToSubmission(row: any): TaskSubmission {
+  if (!row) throw new Error('Submission payload is null or undefined');
+  return {
+    id: row.id,
+    taskId: row.taskId || row.task_id,
+    taskTitle: row.taskTitle || row.task_title || '',
+    taskReward: Number(row.taskReward ?? row.task_reward ?? 0),
+    workerId: row.workerId || row.worker_id,
+    workerName: row.workerName || row.worker_name || 'Worker',
+    workerEmail: row.workerEmail || row.worker_email || '',
+    employerId: row.employerId || row.employer_id,
+    proofType: row.proofType || row.proof_type || 'text',
+    proofText: row.proofText || row.proof_text,
+    proofUrl: row.proofUrl || row.proof_url,
+    proofFiles: Array.isArray(row.proofFiles || row.proof_files) ? (row.proofFiles || row.proof_files) : [],
+    status: (row.status as SubmissionStatus) || 'pending_review',
+    rejectionReason: row.rejectionReason || row.rejection_reason,
+    correctionInstructions: row.correctionInstructions || row.correction_instructions,
+    submittedAt: row.submittedAt || row.submitted_at || new Date().toISOString(),
+    reviewedAt: row.reviewedAt || row.reviewed_at,
+    history: Array.isArray(row.history) ? row.history : [],
+  };
+}
+
+export function mapDbToWithdrawal(row: any): WithdrawalRequest {
+  if (!row) throw new Error('Withdrawal payload is null or undefined');
+  return {
+    id: row.id,
+    workerId: row.workerId || row.worker_id,
+    workerName: row.workerName || row.worker_name || 'Worker',
+    workerEmail: row.workerEmail || row.worker_email || '',
+    amount: Number(row.amount || 0),
+    method: row.method || row.payout_method || 'bank_transfer',
+    accountDetails: typeof row.accountDetails === 'string' ? row.accountDetails : (typeof row.account_details === 'string' ? row.account_details : JSON.stringify(row.accountDetails || row.account_details || {})),
+    status: (row.status as WithdrawalStatus) || 'pending',
+    adminNotes: row.adminNotes || row.admin_notes,
+    requestedAt: row.requestedAt || row.requested_at || new Date().toISOString(),
+    processedAt: row.processedAt || row.processed_at,
+  };
+}
+
+export function mapDbToSettings(row: any): PlatformSettings {
+  if (!row) return DEFAULT_SETTINGS;
+  return {
+    platformName: row.platformName || row.platform_name || 'IN Workers Global',
+    logoUrl: row.logoUrl || row.logo_url || '',
+    faviconUrl: row.faviconUrl || row.favicon_url || '',
+    mainTagline: row.mainTagline || row.site_title || row.main_tagline || 'Global Digital Work & Micro-Opportunity Platform',
+    secondaryTagline: row.secondaryTagline || row.secondary_tagline || 'Connecting skilled talent worldwide with verified enterprise micro-tasks and instant payouts.',
+    description: row.description || row.meta_description || 'IN Workers Global connects people worldwide with legitimate digital micro-tasks, AI data annotation, research, and verifiable digital opportunities.',
+    footerText: row.footerText || row.footer_text || 'IN Workers Global. All rights reserved.',
+    supportEmail: row.supportEmail || row.support_email || 'support@inworkersglobal.com',
+    contactPhone: row.contactPhone || row.contact_phone || '+1 (800) 555-TASK',
+    contactInformation: row.contactInformation || row.contact_information || 'San Francisco, CA, United States',
+    platformFeePercent: Number(row.platformFeePercent ?? row.platform_fee_percent ?? 10),
+    minWithdrawalAmount: Number(row.minWithdrawalAmount ?? row.min_withdrawal_amount ?? 10),
+    maxWithdrawalAmount: Number(row.maxWithdrawalAmount ?? row.max_withdrawal_amount ?? 1000),
+    maintenanceMode: Boolean(row.maintenanceMode ?? row.maintenance_mode),
+    autoApproveEmployerTasks: Boolean(row.autoApproveEmployerTasks ?? row.auto_approve_employer_tasks ?? row.auto_approve_tasks),
+  };
+}
+
+export function mapDbToUser(pRow: any): User {
+  if (!pRow) throw new Error('User payload is null or undefined');
+  const role: UserRole = pRow.role || 'worker';
+  const user: User = {
+    id: pRow.id,
+    email: pRow.email,
+    name: pRow.name,
+    role: role,
+    status: pRow.status || 'active',
+    avatarUrl: pRow.avatarUrl || pRow.avatar_url,
+    isSuperAdmin: Boolean(pRow.isSuperAdmin ?? pRow.is_super_admin ?? (role === 'super_admin')),
+    mustChangePassword: Boolean(pRow.mustChangePassword ?? pRow.must_change_password),
+    permissions: Array.isArray(pRow.permissions) ? pRow.permissions : [],
+    createdAt: pRow.createdAt || pRow.created_at || new Date().toISOString(),
+    updatedAt: pRow.updatedAt || pRow.updated_at || new Date().toISOString(),
+  };
+
+  if (pRow.workerProfile) {
+    user.workerProfile = {
+      country: pRow.workerProfile.country || 'United States',
+      skills: pRow.workerProfile.skills || [],
+      languages: pRow.workerProfile.languages || ['English'],
+      level: pRow.workerProfile.level || 'Beginner',
+      reputationScore: Number(pRow.workerProfile.reputationScore ?? pRow.workerProfile.reputation_score ?? 100),
+      tasksCompleted: Number(pRow.workerProfile.tasksCompleted ?? pRow.workerProfile.tasks_completed ?? 0),
+      approvalRate: Number(pRow.workerProfile.approvalRate ?? pRow.workerProfile.approval_rate ?? 100),
+      totalEarned: Number(pRow.workerProfile.totalEarned ?? pRow.workerProfile.total_earned ?? 0),
+      availableBalance: Number(pRow.workerProfile.availableBalance ?? pRow.workerProfile.available_balance ?? 0),
+      pendingBalance: Number(pRow.workerProfile.pendingBalance ?? pRow.workerProfile.pending_balance ?? 0),
+      withdrawnAmount: Number(pRow.workerProfile.withdrawnAmount ?? pRow.workerProfile.withdrawn_amount ?? 0),
+    };
+  } else if (role === 'worker') {
+    user.workerProfile = {
+      country: 'United States',
+      skills: [],
+      languages: ['English'],
+      level: 'Beginner',
+      reputationScore: 100,
+      tasksCompleted: 0,
+      approvalRate: 100,
+      totalEarned: 0,
+      availableBalance: 0,
+      pendingBalance: 0,
+      withdrawnAmount: 0,
+    };
+  }
+
+  if (pRow.employerProfile) {
+    user.employerProfile = {
+      companyName: pRow.employerProfile.companyName || pRow.employerProfile.company_name,
+      country: pRow.employerProfile.country || 'United States',
+      website: pRow.employerProfile.website,
+      tasksCreated: Number(pRow.employerProfile.tasksCreated ?? pRow.employerProfile.tasks_created ?? 0),
+      totalSpent: Number(pRow.employerProfile.totalSpent ?? pRow.employerProfile.total_spent ?? 0),
+      walletBalance: Number(pRow.employerProfile.walletBalance ?? pRow.employerProfile.wallet_balance ?? 0),
+      reservedFunds: Number(pRow.employerProfile.reservedFunds ?? pRow.employerProfile.reserved_funds ?? 0),
+    };
+  } else if (role === 'employer') {
+    user.employerProfile = {
+      companyName: pRow.name,
+      country: 'United States',
+      tasksCreated: 0,
+      totalSpent: 0,
+      walletBalance: 0,
+      reservedFunds: 0,
+    };
+  }
+
+  return user;
+}
+
+const DEFAULT_SETTINGS: PlatformSettings = {
+  platformName: 'IN Workers Global',
+  logoUrl: '',
+  faviconUrl: '',
+  mainTagline: 'Global Digital Work & Micro-Opportunity Platform',
+  secondaryTagline: 'Connecting skilled talent worldwide with verified enterprise micro-tasks and instant payouts.',
+  description: 'IN Workers Global connects people worldwide with legitimate digital micro-tasks, AI data annotation, research, and verifiable digital opportunities.',
+  footerText: 'IN Workers Global. All rights reserved.',
+  supportEmail: 'support@inworkersglobal.com',
+  contactPhone: '+1 (800) 555-TASK',
+  contactInformation: 'San Francisco, CA, United States',
+  platformFeePercent: 10,
+  minWithdrawalAmount: 10,
+  maxWithdrawalAmount: 1000,
+  maintenanceMode: false,
+  autoApproveEmployerTasks: false
+};
+
+const DEFAULT_CATEGORIES: TaskCategory[] = [
+  { id: 'cat_ai', name: 'AI Data Annotation', slug: 'ai-data-annotation', description: 'Bounding boxes, text labeling, audio transcription for AI training.', iconName: 'Cpu', activeTaskCount: 0 },
+  { id: 'cat_research', name: 'Web Research', slug: 'web-research', description: 'Gather business contacts, prices, product info, and competitor data.', iconName: 'Search', activeTaskCount: 0 },
+  { id: 'cat_data_entry', name: 'Data Entry', slug: 'data-entry', description: 'Spreadsheet formatting, form filling, database records cleanup.', iconName: 'Database', activeTaskCount: 0 },
+  { id: 'cat_image', name: 'Image & Video Classification', slug: 'image-video', description: 'Categorize visual content, evaluate quality, flag inappropriate material.', iconName: 'Image', activeTaskCount: 0 },
+  { id: 'cat_content', name: 'Content & Copywriting', slug: 'content-copywriting', description: 'Product descriptions, short blog summaries, social media posts.', iconName: 'FileText', activeTaskCount: 0 },
+  { id: 'cat_surveys', name: 'Surveys & User Testing', slug: 'surveys-testing', description: 'Product feedback, website usability testing, opinion surveys.', iconName: 'CheckSquare', activeTaskCount: 0 },
+  { id: 'cat_social', name: 'Social Media Engagement', slug: 'social-media', description: 'Engage with brands, test community links, rate promotional content.', iconName: 'Share2', activeTaskCount: 0 }
+];
+
+// ============================================================================
+// CORE API REQUEST HANDLER
+// Routes all operations to the server API backed by Cloud SQL (asia-southeast1)
+// ============================================================================
+
+async function request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+  const userStr = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+  let userId = '';
+  if (userStr) {
+    try {
+      userId = JSON.parse(userStr)?.id || '';
+    } catch {}
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string> || {}),
   };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  if (storedUser) {
+
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (userId) headers['X-User-Id'] = userId;
+
+  const res = await fetch(endpoint, {
+    ...options,
+    headers,
+  });
+
+  if (!res.ok) {
+    let errMessage = `Request failed (${res.status})`;
     try {
-      const user = JSON.parse(storedUser);
-      if (user && user.id) {
-        headers['x-user-id'] = user.id;
-      }
-    } catch (e) {
-      // ignore JSON parse error
+      const json = await res.json();
+      if (json?.error) errMessage = json.error;
+      else if (json?.message) errMessage = json.message;
+    } catch {
+      const text = await res.text().catch(() => '');
+      if (text) errMessage = text;
     }
+    throw new Error(errMessage);
   }
-  return headers;
+
+  const contentType = res.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    return res.json();
+  }
+  return (await res.text()) as any;
 }
 
-async function safeFetchJson(url: string, options?: RequestInit) {
-  const res = await fetch(url, options);
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) {
-    throw new Error('Admin security service returned an unexpected response. Please check the server/API configuration.');
-  }
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || data.message || `Request failed with status ${res.status}`);
-  }
-  return data;
-}
+// ============================================================================
+// UNIFIED MARKETPLACE API CLIENT
+// ============================================================================
 
 export const api = {
-  // Auth
-  async login(email: string, password: string, role?: string) {
-    return safeFetchJson('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, role }),
-    });
-  },
+  // --------------------------------------------------------------------------
+  // AUTHENTICATION & USER PROFILE
+  // --------------------------------------------------------------------------
 
-  async register(data: any) {
-    return safeFetchJson('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-  },
+  async login(email: string, password: string, role?: string): Promise<{ user: User; token: string }> {
+    const cleanEmail = email.trim().toLowerCase();
 
-  async getMe() {
     try {
-      const res = await fetch('/api/auth/me', { headers: getHeaders() });
-      if (!res.ok) return null;
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) return null;
-      const data = await res.json();
-      return data.user as User;
-    } catch {
-      return null;
+      const data = await request<{ user: any; token: string }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanEmail, password, role })
+      });
+
+      const user = mapDbToUser(data.user);
+      localStorage.setItem('inworkers_user', JSON.stringify(user));
+      localStorage.setItem('inworkers_token', data.token);
+      localStorage.setItem('taskpulse_user', JSON.stringify(user));
+      localStorage.setItem('taskpulse_token', data.token);
+      localStorage.setItem('auth_token', data.token);
+
+      return { user, token: data.token };
+    } catch (err: any) {
+      // If designated super admin, try admin login endpoint
+      if (cleanEmail === 'uvmax16xcars@gmail.com') {
+        const adminRes = await this.adminLogin(cleanEmail, password);
+        return { user: adminRes.user, token: adminRes.token };
+      }
+      throw err;
     }
   },
 
-  // Tasks
+  async logout(): Promise<void> {
+    try {
+      await request('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    } finally {
+      localStorage.removeItem('inworkers_user');
+      localStorage.removeItem('inworkers_token');
+      localStorage.removeItem('taskpulse_user');
+      localStorage.removeItem('taskpulse_token');
+      localStorage.removeItem('auth_token');
+    }
+  },
+
+  async register(data: any): Promise<{ user: User; token: string }> {
+    const res = await request<{ user: any; token: string }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+
+    const user = mapDbToUser(res.user);
+    localStorage.setItem('inworkers_user', JSON.stringify(user));
+    localStorage.setItem('inworkers_token', res.token);
+    localStorage.setItem('taskpulse_user', JSON.stringify(user));
+    localStorage.setItem('taskpulse_token', res.token);
+    localStorage.setItem('auth_token', res.token);
+
+    return { user, token: res.token };
+  },
+
+  async getMe(): Promise<User | null> {
+    const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+    if (!token) return null;
+
+    try {
+      const res = await request<{ user: any }>('/api/auth/me');
+      if (res?.user) {
+        const user = mapDbToUser(res.user);
+        localStorage.setItem('inworkers_user', JSON.stringify(user));
+        localStorage.setItem('taskpulse_user', JSON.stringify(user));
+        return user;
+      }
+    } catch (err) {
+      // Return cached user if network temporarily fails
+      const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+      if (cached) {
+        try { return JSON.parse(cached); } catch {}
+      }
+    }
+    return null;
+  },
+
+  async updateProfile(updates: Partial<User>): Promise<User> {
+    const res = await request<any>('/api/users/profile', {
+      method: 'PUT',
+      body: JSON.stringify(updates)
+    });
+    const updated = mapDbToUser(res.user || res);
+    localStorage.setItem('inworkers_user', JSON.stringify(updated));
+    localStorage.setItem('taskpulse_user', JSON.stringify(updated));
+    return updated;
+  },
+
+  // --------------------------------------------------------------------------
+  // TASKS
+  // --------------------------------------------------------------------------
+
   async getTasks(params?: Record<string, string>): Promise<Task[]> {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`/api/tasks?${query}`, { headers: getHeaders() });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch tasks');
-    return data;
+    const query = new URLSearchParams(params || {}).toString();
+    const endpoint = query ? `/api/tasks?${query}` : '/api/tasks';
+    const list = await request<any[]>(endpoint);
+    return (list || []).map(mapDbToTask);
   },
 
   async getTaskById(id: string): Promise<Task> {
-    const res = await fetch(`/api/tasks/${id}`, { headers: getHeaders() });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch task details');
-    return data;
+    const row = await request<any>(`/api/tasks/${id}`);
+    return mapDbToTask(row);
   },
 
   async createTask(taskData: Partial<Task>): Promise<Task> {
-    const res = await fetch('/api/tasks', {
+    const created = await request<any>('/api/tasks', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(taskData),
+      body: JSON.stringify(taskData)
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to create task');
-    return data;
+    return mapDbToTask(created);
   },
 
-  async startTask(taskId: string) {
-    const res = await fetch(`/api/tasks/${taskId}/start`, {
-      method: 'POST',
-      headers: getHeaders(),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to start task');
-    return data;
-  },
-
-  async submitTaskProof(taskId: string, proof: { proofText?: string; proofUrl?: string; proofFiles?: string[] }) {
-    const res = await fetch(`/api/tasks/${taskId}/submit`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(proof),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to submit proof');
-    return data;
-  },
-
-  async updateTaskStatus(taskId: string, status: string, rejectionReason?: string): Promise<Task> {
-    const res = await fetch(`/api/tasks/${taskId}/status`, {
+  async updateTask(taskId: string, updates: Partial<Task>): Promise<Task> {
+    const updated = await request<any>(`/api/tasks/${taskId}`, {
       method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify({ status, rejectionReason }),
+      body: JSON.stringify(updates)
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to update task status');
-    return data;
+    return mapDbToTask(updated);
   },
 
-  // Submissions
+  async deleteTask(taskId: string): Promise<{ success: boolean }> {
+    return request(`/api/tasks/${taskId}`, { method: 'DELETE' });
+  },
+
+  async updateTaskStatus(taskId: string, status: TaskStatus, rejectionReason?: string): Promise<Task> {
+    const updated = await request<any>(`/api/tasks/${taskId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status, rejectionReason })
+    });
+    return mapDbToTask(updated);
+  },
+
+  async startTask(taskId: string): Promise<any> {
+    return request(`/api/tasks/${taskId}/start`, { method: 'POST' });
+  },
+
+  async submitTaskProof(taskId: string, proof: { proofText?: string; proofUrl?: string; proofFiles?: string[] }): Promise<TaskSubmission> {
+    const res = await request<any>(`/api/tasks/${taskId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify(proof)
+    });
+    const sub = res?.submission || res;
+    return mapDbToSubmission(sub);
+  },
+
+  // --------------------------------------------------------------------------
+  // SUBMISSIONS
+  // --------------------------------------------------------------------------
+
   async getSubmissions(params?: Record<string, string>): Promise<TaskSubmission[]> {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`/api/submissions?${query}`, { headers: getHeaders() });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch submissions');
-    return data;
+    const query = new URLSearchParams(params || {}).toString();
+    const endpoint = query ? `/api/submissions?${query}` : '/api/submissions';
+    const list = await request<any[]>(endpoint);
+    return (list || []).map(mapDbToSubmission);
   },
 
   async reviewSubmission(id: string, action: 'approve' | 'reject' | 'correction', notes?: string): Promise<TaskSubmission> {
-    const res = await fetch(`/api/submissions/${id}/review`, {
+    const res = await request<any>(`/api/submissions/${id}/review`, {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ action, notes }),
+      body: JSON.stringify({ action, notes })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to review submission');
-    return data;
+    return mapDbToSubmission(res);
   },
 
-  // Wallet
-  async getWalletData(): Promise<{ profile: any; transactions: WalletTransaction[]; withdrawals: WithdrawalRequest[] }> {
-    const res = await fetch('/api/wallet', { headers: getHeaders() });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch wallet data');
-    return data;
+  // --------------------------------------------------------------------------
+  // WALLET & WITHDRAWALS
+  // --------------------------------------------------------------------------
+
+  async getWalletData(): Promise<{ 
+    transactions: WalletTransaction[]; 
+    withdrawals: WithdrawalRequest[];
+    balance: number; 
+    pendingBalance: number; 
+    withdrawnAmount: number;
+  }> {
+    const data = await request<any>('/api/wallet');
+    const profile = data?.profile || {};
+    return {
+      transactions: (data?.transactions || []).map((t: any) => ({
+        id: t.id,
+        userId: t.userId || t.user_id,
+        userName: t.userName || t.user_name,
+        userRole: t.userRole || t.user_role,
+        type: t.type,
+        amount: Number(t.amount || 0),
+        fee: Number(t.fee || 0),
+        balanceAfter: Number(t.balanceAfter || t.balance_after || 0),
+        description: t.description,
+        referenceId: t.referenceId || t.reference_id,
+        createdAt: t.createdAt || t.created_at || new Date().toISOString()
+      })),
+      withdrawals: (data?.withdrawals || []).map(mapDbToWithdrawal),
+      balance: Number(profile.availableBalance ?? profile.walletBalance ?? 0),
+      pendingBalance: Number(profile.pendingBalance ?? profile.reservedFunds ?? 0),
+      withdrawnAmount: Number(profile.withdrawnAmount ?? profile.totalSpent ?? 0)
+    };
   },
 
-  async depositWallet(amount: number) {
-    const res = await fetch('/api/wallet/deposit', {
+  async depositWallet(amount: number): Promise<{ success: boolean; newBalance: number }> {
+    return request('/api/wallet/deposit', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ amount }),
+      body: JSON.stringify({ amount })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Deposit failed');
-    return data;
   },
 
-  async withdrawWallet(amount: number, method: string, accountDetails: string) {
-    const res = await fetch('/api/wallet/withdraw', {
+  async withdrawWallet(amount: number, method: any, accountDetails: string): Promise<{ success: boolean; request: WithdrawalRequest }> {
+    const res = await request<any>('/api/wallet/withdraw', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ amount, method, accountDetails }),
+      body: JSON.stringify({ amount, method, accountDetails })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Withdrawal request failed');
-    return data;
+    return {
+      success: true,
+      request: mapDbToWithdrawal(res.request)
+    };
   },
 
-  // Categories
+  // --------------------------------------------------------------------------
+  // CATEGORIES & REPORTS & NOTIFICATIONS
+  // --------------------------------------------------------------------------
+
   async getCategories(): Promise<TaskCategory[]> {
-    const res = await fetch('/api/categories', { headers: getHeaders() });
-    return res.json();
+    try {
+      const list = await request<any[]>('/api/categories');
+      if (Array.isArray(list) && list.length > 0) {
+        return list.map(c => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug || c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          description: c.description || '',
+          iconName: c.iconName || c.icon_name || 'Tag',
+          activeTaskCount: Number(c.activeTaskCount || c.active_task_count || 0)
+        }));
+      }
+    } catch {}
+    return DEFAULT_CATEGORIES;
   },
 
-  async createCategory(cat: { name: string; description: string; iconName: string }): Promise<TaskCategory> {
-    const res = await fetch('/api/categories', {
+  async createCategory(cat: { name: string; description: string; iconName?: string }): Promise<TaskCategory> {
+    const created = await request<any>('/api/categories', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(cat),
+      body: JSON.stringify(cat)
     });
-    return res.json();
+    return {
+      id: created.id,
+      name: created.name,
+      slug: created.slug,
+      description: created.description,
+      iconName: created.iconName || 'Tag',
+      activeTaskCount: 0
+    };
   },
 
-  // Notifications
+  async deleteCategory(id: string): Promise<{ success: boolean }> {
+    return request(`/api/categories/${id}`, { method: 'DELETE' });
+  },
+
   async getNotifications(): Promise<Notification[]> {
-    const res = await fetch('/api/notifications', { headers: getHeaders() });
-    return res.json();
+    const list = await request<any[]>('/api/notifications');
+    return (list || []).map(n => ({
+      id: n.id,
+      userId: n.userId || n.user_id,
+      title: n.title,
+      message: n.message,
+      type: n.type || 'info',
+      isRead: Boolean(n.isRead ?? n.is_read),
+      link: n.link,
+      createdAt: n.createdAt || n.created_at || new Date().toISOString()
+    }));
   },
 
-  async markNotificationsRead() {
-    await fetch('/api/notifications/read', { method: 'PUT', headers: getHeaders() });
+  async deleteNotification(id: string): Promise<{ success: boolean }> {
+    return request(`/api/notifications/${id}`, { method: 'DELETE' });
   },
 
-  // Reports
+  async markNotificationsRead(): Promise<void> {
+    await request('/api/notifications/read', { method: 'PUT' });
+  },
+
   async getReports(): Promise<Report[]> {
-    const res = await fetch('/api/reports', { headers: getHeaders() });
-    return res.json();
+    const list = await request<any[]>('/api/reports');
+    return (list || []) as Report[];
   },
 
   async createReport(report: any): Promise<Report> {
-    const res = await fetch('/api/reports', {
+    return request<Report>('/api/reports', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(report),
-    });
-    return res.json();
-  },
-
-  // Admin Private Auth
-  async adminLogin(email: string, password: string) {
-    return safeFetchJson('/api/auth/admin-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(report)
     });
   },
 
-  async changeAdminPassword(token: string, newPassword: string) {
-    let userId = token.replace(/^token_/, '').replace(/_\d+$/, '');
-    return safeFetchJson('/api/auth/change-password', {
+  async deleteReport(id: string): Promise<{ success: boolean }> {
+    return request(`/api/reports/${id}`, { method: 'DELETE' });
+  },
+
+  // --------------------------------------------------------------------------
+  // ADMIN CONTROL PANEL
+  // --------------------------------------------------------------------------
+
+  async adminLogin(email: string, password: string): Promise<{ success: boolean; user: User; token: string; mustChangePassword?: boolean }> {
+    const res = await request<any>('/api/auth/admin-login', {
       method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-        'x-user-id': userId
-      },
-      body: JSON.stringify({ newPassword }),
+      body: JSON.stringify({ email, password })
     });
+
+    const user = mapDbToUser(res.user);
+    localStorage.setItem('inworkers_user', JSON.stringify(user));
+    localStorage.setItem('inworkers_token', res.token);
+    localStorage.setItem('taskpulse_user', JSON.stringify(user));
+    localStorage.setItem('taskpulse_token', res.token);
+    localStorage.setItem('auth_token', res.token);
+
+    return {
+      success: true,
+      user,
+      token: res.token,
+      mustChangePassword: Boolean(res.mustChangePassword)
+    };
+  },
+
+  async changeAdminPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string; user: User; token: string }> {
+    const res = await request<any>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword })
+    });
+
+    const user = mapDbToUser(res.user);
+    localStorage.setItem('inworkers_user', JSON.stringify(user));
+    localStorage.setItem('inworkers_token', res.token);
+    localStorage.setItem('taskpulse_user', JSON.stringify(user));
+    localStorage.setItem('taskpulse_token', res.token);
+    localStorage.setItem('auth_token', res.token);
+
+    return {
+      success: true,
+      message: res.message || 'Password updated successfully',
+      user,
+      token: res.token
+    };
   },
 
   async createAdminAccount(adminData: { name: string; email: string; password: string; permissions?: string[] }) {
-    return safeFetchJson('/api/admin/admins', {
+    return request('/api/admin/admins', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(adminData),
+      body: JSON.stringify(adminData)
     });
   },
 
-  // Admin
   async getAdminUsers(): Promise<User[]> {
-    const res = await fetch('/api/admin/users', { headers: getHeaders() });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch admin users');
-    return data;
+    const list = await request<any[]>('/api/admin/users');
+    return (list || []).map(mapDbToUser);
   },
 
   async suspendUser(id: string, suspend: boolean): Promise<User> {
-    const res = await fetch(`/api/admin/users/${id}/suspend`, {
+    const res = await request<any>(`/api/admin/users/${id}/suspend`, {
       method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify({ suspend }),
+      body: JSON.stringify({ suspend })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to toggle user status');
-    return data;
+    return mapDbToUser(res);
   },
 
   async getAdminWithdrawals(): Promise<WithdrawalRequest[]> {
-    const res = await fetch('/api/admin/withdrawals', { headers: getHeaders() });
-    return res.json();
+    const list = await request<any[]>('/api/admin/withdrawals');
+    return (list || []).map(mapDbToWithdrawal);
   },
 
   async processAdminWithdrawal(id: string, status: string, notes?: string): Promise<WithdrawalRequest> {
-    const res = await fetch(`/api/admin/withdrawals/${id}/process`, {
+    const res = await request<any>(`/api/admin/withdrawals/${id}/process`, {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ status, notes }),
+      body: JSON.stringify({ status, notes })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to process withdrawal');
-    return data;
+    return mapDbToWithdrawal(res);
   },
 
   async getAdminAuditLogs(): Promise<AuditLog[]> {
-    const res = await fetch('/api/admin/audit-logs', { headers: getHeaders() });
-    return res.json();
+    const list = await request<any[]>('/api/admin/audit-logs');
+    return (list || []).map((l: any) => ({
+      id: l.id,
+      actorId: l.actorId || l.actor_id,
+      actorName: l.actorName || l.actor_name || 'Admin',
+      actorRole: (l.actorRole || l.actor_role || 'admin') as UserRole,
+      action: l.action,
+      target: l.target || '',
+      details: typeof l.details === 'string' ? l.details : JSON.stringify(l.details || {}),
+      timestamp: l.timestamp || new Date().toISOString()
+    }));
   },
 
+  async recordAuditLog(actorId: string, email: string, role: string, action: string, targetId: string, details: any): Promise<void> {
+    try {
+      await request('/api/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetType: 'audit',
+          targetId,
+          targetTitle: action,
+          reportType: 'system_action',
+          description: typeof details === 'string' ? details : JSON.stringify(details)
+        })
+      }).catch(() => {});
+    } catch {}
+  },
+
+  // --------------------------------------------------------------------------
+  // SETTINGS & BRANDING
+  // --------------------------------------------------------------------------
+
   async getPublicSettings(): Promise<PlatformSettings> {
-    const res = await fetch('/api/settings');
-    return res.json();
+    try {
+      const data = await request<any>('/api/settings');
+      return mapDbToSettings(data);
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
   },
 
   async getAdminSettings(): Promise<PlatformSettings> {
-    const res = await fetch('/api/admin/settings', { headers: getHeaders() });
-    return res.json();
+    try {
+      const data = await request<any>('/api/admin/settings');
+      return mapDbToSettings(data);
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
   },
 
   async updateAdminSettings(settings: Partial<PlatformSettings>): Promise<PlatformSettings> {
-    const res = await fetch('/api/admin/settings', {
+    const res = await request<any>('/api/admin/settings', {
       method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(settings),
+      body: JSON.stringify(settings)
     });
-    return res.json();
+    return mapDbToSettings(res);
   },
 
   async uploadBrandingAsset(type: 'logo' | 'favicon', fileData: string): Promise<{ success: boolean; settings: PlatformSettings }> {
-    const res = await fetch('/api/admin/settings/upload', {
+    const res = await request<any>('/api/admin/settings/upload', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ type, fileData }),
+      body: JSON.stringify({ type, fileData })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to upload branding asset');
-    return data;
+    return {
+      success: true,
+      settings: mapDbToSettings(res.settings)
+    };
   },
+
+  // --------------------------------------------------------------------------
+  // ANALYTICS & STATS
+  // --------------------------------------------------------------------------
 
   async getAdminAnalytics() {
-    const res = await fetch('/api/admin/analytics', { headers: getHeaders() });
-    return res.json();
+    return request('/api/admin/analytics');
   },
 
-  // Aliases for convenient page calls
+  // --------------------------------------------------------------------------
+  // COMPATIBILITY ALIASES
+  // --------------------------------------------------------------------------
+
   async getUsers(): Promise<User[]> {
     return this.getAdminUsers();
   },

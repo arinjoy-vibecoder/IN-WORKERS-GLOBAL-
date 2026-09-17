@@ -2,19 +2,34 @@ import React from 'react';
 import { Task } from '../../types';
 import { Badge } from '../ui/Badge';
 import { Clock, ShieldCheck, Award, Zap, CheckCircle2, ArrowRight } from 'lucide-react';
+import { handleNavClick } from '../../lib/nav';
 
 interface TaskCardProps {
   task: Task;
-  onOpenDetails: (taskId: string) => void;
+  onOpenDetails?: (taskId: string) => void;
+  navigate?: (path: string) => void;
 }
 
-export const TaskCard: React.FC<TaskCardProps> = ({ task, onOpenDetails }) => {
+export const TaskCard: React.FC<TaskCardProps> = ({ task, onOpenDetails, navigate }) => {
   const getDifficultyColor = (diff: string) => {
     switch (diff) {
       case 'Easy': return 'emerald';
       case 'Medium': return 'amber';
       case 'Hard': return 'rose';
       default: return 'slate';
+    }
+  };
+
+  const taskUrl = `/worker/tasks/${task.id}`;
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (navigate) {
+      handleNavClick(e, taskUrl, navigate);
+    } else if (onOpenDetails) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      onOpenDetails(task.id);
     }
   };
 
@@ -39,7 +54,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onOpenDetails }) => {
 
         {/* Title */}
         <h3 className="text-base font-semibold text-slate-100 group-hover:text-emerald-400 transition-colors line-clamp-2 mb-2">
-          {task.title}
+          <a
+            href={taskUrl}
+            onClick={handleClick}
+            className="hover:underline cursor-pointer"
+          >
+            {task.title}
+          </a>
         </h3>
 
         {/* Short Description */}
@@ -71,13 +92,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onOpenDetails }) => {
           </div>
         </div>
 
-        <button
-          onClick={() => onOpenDetails(task.id)}
-          className="inline-flex items-center px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 text-xs font-semibold transition-all border border-emerald-500/30"
+        <a
+          href={taskUrl}
+          onClick={handleClick}
+          className="inline-flex items-center px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 text-xs font-semibold transition-all border border-emerald-500/30 cursor-pointer"
         >
           <span>View Task</span>
           <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-        </button>
+        </a>
       </div>
     </div>
   );

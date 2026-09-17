@@ -5,6 +5,7 @@ import { Task } from '../types';
 import { api } from '../lib/api';
 import { Badge } from '../components/ui/Badge';
 import { PlusCircle, Clock, Users, ShieldCheck, FileText } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface EmployerPageProps {
   currentPath: string;
@@ -29,13 +30,14 @@ export const EmployerTasksPage: React.FC<EmployerPageProps> = ({ currentPath, na
             <p className="text-xs text-slate-400 mt-1">Manage created micro-tasks, review statuses, and track completed slots.</p>
           </div>
 
-          <button
-            onClick={() => navigate('/employer/tasks/create')}
-            className="px-5 py-2.5 bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-blue-500/20 transition-all flex items-center space-x-2"
+          <a
+            href="/employer/tasks/create"
+            onClick={(e) => handleNavClick(e, '/employer/tasks/create', navigate)}
+            className="px-5 py-2.5 bg-blue-500 hover:bg-blue-400 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-blue-500/20 transition-all flex items-center space-x-2 cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Create New Task</span>
-          </button>
+          </a>
         </div>
 
         {isLoading ? (

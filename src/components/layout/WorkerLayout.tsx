@@ -4,6 +4,7 @@ import {
   LayoutDashboard, Search, CheckSquare, Send, DollarSign, 
   CreditCard, Bell, User, Settings, LogOut, Menu, X, Briefcase, Award, Bookmark 
 } from 'lucide-react';
+import { handleNavClick } from '../../lib/nav';
 
 interface WorkerLayoutProps {
   children: React.ReactNode;
@@ -33,13 +34,17 @@ export const WorkerLayout: React.FC<WorkerLayoutProps> = ({ children, currentPat
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
       {/* Mobile Top Header */}
       <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
-        <div className="flex items-center space-x-2 cursor-pointer" onClick={() => navigate('/worker/dashboard')}>
+        <a 
+          href="/worker/dashboard" 
+          onClick={(e) => handleNavClick(e, '/worker/dashboard', navigate)} 
+          className="flex items-center space-x-2 cursor-pointer"
+        >
           <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center">
             <Briefcase className="w-4 h-4 text-slate-950 font-bold" />
           </div>
           <span className="font-bold text-white text-base">Worker Portal</span>
-        </div>
-        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300">
+        </a>
+        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300 cursor-pointer">
           {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
@@ -50,18 +55,19 @@ export const WorkerLayout: React.FC<WorkerLayoutProps> = ({ children, currentPat
       } flex flex-col justify-between p-4`}>
         <div>
           {/* Brand logo header */}
-          <div 
-            onClick={() => navigate('/worker/dashboard')} 
-            className="flex items-center space-x-3 px-3 py-4 cursor-pointer mb-6 border-b border-slate-800/80"
+          <a 
+            href="/worker/dashboard"
+            onClick={(e) => handleNavClick(e, '/worker/dashboard', navigate)} 
+            className="flex items-center space-x-3 px-3 py-4 cursor-pointer mb-6 border-b border-slate-800/80 block"
           >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
               <Briefcase className="w-5 h-5 text-slate-950 font-bold" />
             </div>
             <div>
-              <span className="text-lg font-bold text-white">TaskPulse</span>
+              <span className="text-lg font-bold text-white">IN Workers Global</span>
               <span className="block text-[10px] text-emerald-400 uppercase tracking-widest font-semibold">Worker Workspace</span>
             </div>
-          </div>
+          </a>
 
           {/* User Profile Summary */}
           {user?.workerProfile && (
@@ -87,10 +93,14 @@ export const WorkerLayout: React.FC<WorkerLayoutProps> = ({ children, currentPat
               const Icon = item.icon;
               const isActive = currentPath === item.path || (item.path !== '/worker/dashboard' && currentPath.startsWith(item.path));
               return (
-                <button
+                <a
                   key={item.path}
-                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                  className={`flex items-center w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  href={item.path}
+                  onClick={(e) => { 
+                    handleNavClick(e, item.path, navigate); 
+                    setSidebarOpen(false); 
+                  }}
+                  className={`flex items-center w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     isActive
                       ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm'
                       : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
@@ -98,7 +108,7 @@ export const WorkerLayout: React.FC<WorkerLayoutProps> = ({ children, currentPat
                 >
                   <Icon className={`w-4 h-4 mr-3 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
                   <span>{item.label}</span>
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -108,7 +118,7 @@ export const WorkerLayout: React.FC<WorkerLayoutProps> = ({ children, currentPat
         <div className="pt-4 border-t border-slate-800">
           <button
             onClick={() => { logout(); navigate('/login'); }}
-            className="flex items-center w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+            className="flex items-center w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4 mr-3 text-rose-400" />
             <span>Sign Out</span>

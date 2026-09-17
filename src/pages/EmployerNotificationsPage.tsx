@@ -3,6 +3,7 @@ import { EmployerLayout } from '../components/layout/EmployerLayout';
 import { Notification } from '../types';
 import { api } from '../lib/api';
 import { Bell, CheckCheck } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface EmployerPageProps {
   currentPath: string;
@@ -49,14 +50,8 @@ export const EmployerNotificationsPage: React.FC<EmployerPageProps> = ({ current
           </div>
         ) : (
           <div className="space-y-3">
-            {notifs.map(n => (
-              <div 
-                key={n.id} 
-                onClick={() => n.link && navigate(n.link)}
-                className={`p-4 rounded-2xl border transition-all ${
-                  n.isRead ? 'bg-slate-900/60 border-slate-800/80' : 'bg-slate-900 border-blue-500/30 shadow-md'
-                } ${n.link ? 'cursor-pointer hover:border-slate-700' : ''}`}
-              >
+            {notifs.map(n => {
+              const content = (
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
                     <h4 className="text-sm font-bold text-white flex items-center">
@@ -67,8 +62,27 @@ export const EmployerNotificationsPage: React.FC<EmployerPageProps> = ({ current
                   </div>
                   <span className="text-[10px] text-slate-500">{new Date(n.createdAt).toLocaleTimeString()}</span>
                 </div>
-              </div>
-            ))}
+              );
+
+              const className = `p-4 rounded-2xl border transition-all block ${
+                n.isRead ? 'bg-slate-900/60 border-slate-800/80' : 'bg-slate-900 border-blue-500/30 shadow-md'
+              } ${n.link ? 'cursor-pointer hover:border-slate-700' : ''}`;
+
+              return n.link ? (
+                <a
+                  key={n.id}
+                  href={n.link}
+                  onClick={(e) => handleNavClick(e, n.link!, navigate)}
+                  className={className}
+                >
+                  {content}
+                </a>
+              ) : (
+                <div key={n.id} className={className}>
+                  {content}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

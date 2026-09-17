@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
 import { useToast } from '../context/NotificationContext';
+import { useSettings } from '../context/SettingsContext';
 import { Mail, MessageSquare, Send, Phone, MapPin } from 'lucide-react';
 
 interface PublicPageProps {
@@ -11,6 +12,7 @@ interface PublicPageProps {
 
 export const ContactPage: React.FC<PublicPageProps> = ({ currentPath, navigate }) => {
   const { showToast } = useToast();
+  const { settings } = useSettings();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -33,33 +35,33 @@ export const ContactPage: React.FC<PublicPageProps> = ({ currentPath, navigate }
       <main className="flex-1 py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           <div className="text-center space-y-3">
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">Contact TaskPulse Support</h1>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white">Contact {settings.platformName || 'IN Workers Global'} Support</h1>
             <p className="text-base text-slate-400">Have questions or need assistance with tasks or payments?</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="space-y-4 md:col-span-1">
               <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center space-x-3">
-                <Mail className="w-5 h-5 text-emerald-400" />
-                <div>
+                <Mail className="w-5 h-5 text-emerald-400 shrink-0" />
+                <div className="overflow-hidden">
                   <p className="text-xs text-slate-400 font-semibold uppercase">Email Support</p>
-                  <p className="text-xs text-slate-200">support@taskpulse.com</p>
+                  <p className="text-xs text-slate-200 truncate">{settings.supportEmail || 'support@inworkersglobal.com'}</p>
                 </div>
               </div>
 
               <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center space-x-3">
-                <Phone className="w-5 h-5 text-teal-400" />
-                <div>
+                <Phone className="w-5 h-5 text-teal-400 shrink-0" />
+                <div className="overflow-hidden">
                   <p className="text-xs text-slate-400 font-semibold uppercase">Phone Hotline</p>
-                  <p className="text-xs text-slate-200">+1 (800) 555-TASK</p>
+                  <p className="text-xs text-slate-200 truncate">{settings.contactPhone || '+1 (800) 555-TASK'}</p>
                 </div>
               </div>
 
               <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex items-center space-x-3">
-                <MapPin className="w-5 h-5 text-blue-400" />
-                <div>
+                <MapPin className="w-5 h-5 text-blue-400 shrink-0" />
+                <div className="overflow-hidden">
                   <p className="text-xs text-slate-400 font-semibold uppercase">Headquarters</p>
-                  <p className="text-xs text-slate-200">San Francisco, CA 94105</p>
+                  <p className="text-xs text-slate-200 truncate">{settings.contactInformation || 'San Francisco, CA 94105'}</p>
                 </div>
               </div>
             </div>

@@ -9,6 +9,7 @@ import {
   PlusCircle, DollarSign, Users, Clock, ShieldCheck, 
   HelpCircle, AlertCircle, CheckCircle2, Wallet 
 } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface EmployerPageProps {
   currentPath: string;
@@ -289,13 +290,13 @@ export const EmployerCreateTaskPage: React.FC<EmployerPageProps> = ({ currentPat
           </div>
 
           <div className="pt-4 border-t border-slate-800 flex justify-end space-x-3">
-            <button
-              type="button"
-              onClick={() => navigate('/employer/tasks')}
-              className="px-5 py-2.5 text-xs font-semibold text-slate-400 hover:bg-slate-800 rounded-xl"
+            <a
+              href="/employer/tasks"
+              onClick={(e) => handleNavClick(e, '/employer/tasks', navigate)}
+              className="px-5 py-2.5 text-xs font-semibold text-slate-400 hover:bg-slate-800 rounded-xl cursor-pointer inline-flex items-center"
             >
               Cancel
-            </button>
+            </a>
             <button
               type="submit"
               disabled={isSubmitting}

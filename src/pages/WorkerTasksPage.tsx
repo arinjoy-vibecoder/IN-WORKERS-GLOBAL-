@@ -110,7 +110,7 @@ export const WorkerTasksPage: React.FC<WorkerPageProps> = ({ currentPath, naviga
               <TaskCard
                 key={task.id}
                 task={task}
-                onOpenDetails={(taskId) => navigate(`/worker/tasks/${taskId}`)}
+                navigate={navigate}
               />
             ))}
           </div>

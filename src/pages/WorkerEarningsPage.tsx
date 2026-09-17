@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { WalletTransaction } from '../types';
 import { api } from '../lib/api';
 import { DollarSign, Clock, CreditCard, ArrowUpRight, TrendingUp } from 'lucide-react';
+import { handleNavClick } from '../lib/nav';
 
 interface WorkerPageProps {
   currentPath: string;
@@ -32,13 +33,14 @@ export const WorkerEarningsPage: React.FC<WorkerPageProps> = ({ currentPath, nav
             <p className="text-xs text-slate-400 mt-1">Real-time ledger of all task rewards, pending reviews, and payout disbursements.</p>
           </div>
 
-          <button
-            onClick={() => navigate('/worker/withdrawals')}
-            className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center space-x-2"
+          <a
+            href="/worker/withdrawals"
+            onClick={(e) => handleNavClick(e, '/worker/withdrawals', navigate)}
+            className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center space-x-2 cursor-pointer"
           >
             <CreditCard className="w-4 h-4" />
             <span>Request Withdrawal</span>
-          </button>
+          </a>
         </div>
 
         {/* Financial Overview Cards */}
