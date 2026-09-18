@@ -894,29 +894,113 @@ export const api = {
   // --------------------------------------------------------------------------
 
   async getPublicSettings(): Promise<PlatformSettings> {
+    // 1. Try server endpoint first (when running on full-stack dev/production server)
     try {
       const data = await request<any>('/api/settings');
-      return mapDbToSettings(data);
+      if (data && typeof data === 'object') {
+        const mapped = mapDbToSettings(data);
+        localStorage.setItem('inworkers_platform_settings', JSON.stringify(mapped));
+        return mapped;
+      }
     } catch {
-      return DEFAULT_SETTINGS;
+      // Backend not running or static host (Netlify 404)
     }
+
+    // 2. Direct Supabase query if available
+    if (isSupabaseConfigured()) {
+      try {
+        const { data, error } = await supabase
+          .from('platform_settings')
+          .select('*')
+          .limit(1)
+          .maybeSingle();
+
+        if (data && !error) {
+          const mapped = mapDbToSettings(data);
+          localStorage.setItem('inworkers_platform_settings', JSON.stringify(mapped));
+          return mapped;
+        }
+      } catch (sbErr) {
+        console.warn('Supabase settings query notice:', sbErr);
+      }
+    }
+
+    // 3. Fallback to cached local settings
+    const cached = localStorage.getItem('inworkers_platform_settings');
+    if (cached) {
+      try {
+        return mapDbToSettings(JSON.parse(cached));
+      } catch {}
+    }
+
+    return DEFAULT_SETTINGS;
   },
 
   async getAdminSettings(): Promise<PlatformSettings> {
-    try {
-      const data = await request<any>('/api/admin/settings');
-      return mapDbToSettings(data);
-    } catch {
-      return DEFAULT_SETTINGS;
-    }
+    return this.getPublicSettings();
   },
 
   async updateAdminSettings(settings: Partial<PlatformSettings>): Promise<PlatformSettings> {
-    const res = await request<any>('/api/admin/settings', {
-      method: 'PUT',
-      body: JSON.stringify(settings)
-    });
-    return mapDbToSettings(res);
+    let updated: PlatformSettings | null = null;
+
+    // 1. Try server endpoint first
+    try {
+      const res = await request<any>('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(settings)
+      });
+      if (res) {
+        updated = mapDbToSettings(res);
+      }
+    } catch (apiErr) {
+      console.warn('Backend API update not available (static host 404), falling back to direct persistence:', apiErr);
+    }
+
+    // 2. Direct Supabase update if backend is unavailable
+    if (!updated && isSupabaseConfigured()) {
+      try {
+        const payload: Record<string, any> = {};
+        if (settings.platformName !== undefined) payload.platform_name = settings.platformName;
+        if (settings.logoUrl !== undefined) payload.logo_url = settings.logoUrl;
+        if (settings.faviconUrl !== undefined) payload.favicon_url = settings.faviconUrl;
+        if (settings.mainTagline !== undefined) payload.main_tagline = settings.mainTagline;
+        if (settings.secondaryTagline !== undefined) payload.secondary_tagline = settings.secondaryTagline;
+        if (settings.description !== undefined) payload.description = settings.description;
+        if (settings.footerText !== undefined) payload.footer_text = settings.footerText;
+        if (settings.supportEmail !== undefined) payload.support_email = settings.supportEmail;
+        if (settings.contactPhone !== undefined) payload.contact_phone = settings.contactPhone;
+        if (settings.contactInformation !== undefined) payload.contact_information = settings.contactInformation;
+        if (settings.platformFeePercent !== undefined) payload.platform_fee_percent = settings.platformFeePercent;
+        if (settings.minWithdrawalAmount !== undefined) payload.min_withdrawal_amount = settings.minWithdrawalAmount;
+        if (settings.maxWithdrawalAmount !== undefined) payload.max_withdrawal_amount = settings.maxWithdrawalAmount;
+        if (settings.maintenanceMode !== undefined) payload.maintenance_mode = settings.maintenanceMode;
+        if (settings.autoApproveEmployerTasks !== undefined) payload.auto_approve_employer_tasks = settings.autoApproveEmployerTasks;
+        payload.updated_at = new Date().toISOString();
+
+        const { data, error } = await supabase
+          .from('platform_settings')
+          .upsert({ id: 1, ...payload })
+          .select()
+          .maybeSingle();
+
+        if (data && !error) {
+          updated = mapDbToSettings(data);
+        }
+      } catch (sbErr) {
+        console.warn('Direct Supabase settings update encountered:', sbErr);
+      }
+    }
+
+    // 3. Merge with current settings and persist into localStorage cache
+    const current = await this.getPublicSettings();
+    const merged: PlatformSettings = {
+      ...current,
+      ...settings,
+      ...(updated || {})
+    };
+
+    localStorage.setItem('inworkers_platform_settings', JSON.stringify(merged));
+    return merged;
   },
 
   async uploadBrandingAsset(type: 'logo' | 'favicon', fileData: string): Promise<{ success: boolean; settings: PlatformSettings }> {

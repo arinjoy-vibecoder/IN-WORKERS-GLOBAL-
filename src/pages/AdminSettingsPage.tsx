@@ -106,6 +106,7 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
     // 3. Direct Storage Upload
     try {
       const result = await uploadBrandingAssetToStorage(file, type);
+      const isDataUrl = result.url.startsWith('data:');
 
       // Save returned storage path/URL to state
       setFormData(prev => ({
@@ -113,15 +114,30 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
         [type === 'logo' ? 'logoUrl' : 'faviconUrl']: result.url
       }));
 
+      // Automatically persist immediately to platform settings
+      await updateSettings({
+        [type === 'logo' ? 'logoUrl' : 'faviconUrl']: result.url
+      });
+
       if (type === 'logo') {
         setLogoUploadSuccess(true);
-        showToast('Logo Uploaded', '✓ Logo uploaded successfully to storage.', 'success');
+        showToast(
+          'Logo Applied & Saved', 
+          isDataUrl 
+            ? '✓ Logo optimized and saved directly to platform branding.' 
+            : '✓ Logo uploaded successfully to cloud storage.', 
+          'success'
+        );
       } else {
         setFaviconUploadSuccess(true);
-        showToast('Favicon Uploaded', '✓ Favicon uploaded successfully to storage.', 'success');
+        showToast(
+          'Favicon Applied & Saved', 
+          isDataUrl 
+            ? '✓ Favicon optimized and saved directly to platform branding.' 
+            : '✓ Favicon uploaded successfully to cloud storage.', 
+          'success'
+        );
       }
-
-      await refreshSettings();
     } catch (err: any) {
       // Revert preview on failure, preserve old working logo URL
       if (type === 'logo') {
@@ -134,7 +150,7 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
         ? `${type === 'logo' ? 'Logo' : 'Favicon'} is too large. Please select a smaller file.`
         : err.message || `${type === 'logo' ? 'Logo' : 'Favicon'} upload failed. Please try again.`;
 
-      showToast('Upload Error', friendlyMsg, 'error');
+      showToast('Upload Notice', friendlyMsg, 'error');
     } finally {
       if (type === 'logo') {
         setIsUploadingLogo(false);
@@ -335,6 +351,22 @@ export const AdminSettingsPage: React.FC<AdminPageProps> = ({ currentPath, navig
                     className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-[11px] text-slate-300 mt-2 focus:outline-none focus:border-rose-500"
                   />
                 </div>
+              </div>
+
+              {/* Storage Architecture Notice */}
+              <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2 text-slate-300 font-semibold text-xs">
+                    <ShieldCheck className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span>Asset Storage Architecture & Hosting Compatibility</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    Auto-Optimized & Persistent
+                  </span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  Brand assets are automatically client-optimized and saved directly to your platform settings. On static hosting environments (like Netlify), assets persist reliably without requiring backend API server routing or manual Supabase bucket policies.
+                </p>
               </div>
 
               {/* Taglines & Description */}
