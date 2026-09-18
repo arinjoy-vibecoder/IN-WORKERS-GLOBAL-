@@ -47,6 +47,8 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminPendingTasksPage } from './pages/AdminPendingTasksPage';
 import { AdminAllTasksPage } from './pages/AdminAllTasksPage';
 import { AdminCreateTaskPage } from './pages/AdminCreateTaskPage';
+import { AdminSubmissionsPage } from './pages/AdminSubmissionsPage';
+import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
 import { AdminWithdrawalsPage } from './pages/AdminWithdrawalsPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AdminFinancialsPage } from './pages/AdminFinancialsPage';
@@ -232,7 +234,7 @@ const AppRoutes: React.FC = () => {
     case '/admin/tasks/create':
       return requireAdmin(<AdminCreateTaskPage currentPath={currentPath} navigate={navigate} />);
     case '/admin/submissions':
-      return requireAdmin(<WorkerSubmissionsPage currentPath={currentPath} navigate={navigate} />);
+      return requireAdmin(<AdminSubmissionsPage currentPath={currentPath} navigate={navigate} />);
     case '/admin/withdrawals':
       return requireAdmin(<AdminWithdrawalsPage currentPath={currentPath} navigate={navigate} />);
     case '/admin/workers':
@@ -243,7 +245,7 @@ const AppRoutes: React.FC = () => {
     case '/admin/financials':
       return requireAdmin(<AdminFinancialsPage currentPath={currentPath} navigate={navigate} />);
     case '/admin/categories':
-      return requireAdmin(<CategoriesPage currentPath={currentPath} navigate={navigate} />);
+      return requireAdmin(<AdminCategoriesPage currentPath={currentPath} navigate={navigate} />);
     case '/admin/logs':
     case '/admin/audit-logs':
     case '/admin/reports':
