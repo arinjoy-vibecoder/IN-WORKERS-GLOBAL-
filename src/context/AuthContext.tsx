@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types';
 import { api } from '../lib/api';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { signInWithPopup } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
 
@@ -44,18 +45,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = async () => {
     try {
       const u = await api.getMe();
-      setUser(u);
       if (u) {
-        const activeToken = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+        setUser(u);
+        const activeToken = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token') || '';
         if (activeToken) setStorage(u, activeToken);
       } else {
-        clearStorage();
-        setToken(null);
+        const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+        if (!cached) {
+          setUser(null);
+          setToken(null);
+          clearStorage();
+        }
       }
     } catch (e) {
-      setUser(null);
-      clearStorage();
-      setToken(null);
+      console.warn('Session refresh error:', e);
+      const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+      if (cached) {
+        try {
+          setUser(JSON.parse(cached));
+        } catch {
+          setUser(null);
+          clearStorage();
+        }
+      } else {
+        setUser(null);
+        clearStorage();
+      }
     } finally {
       setIsLoading(false);
     }
@@ -63,6 +78,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     refreshUser();
+
+    if (isSupabaseConfigured()) {
+      const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_IN' && session?.user) {
+          await refreshUser();
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+          setToken(null);
+          clearStorage();
+        }
+      });
+
+      return () => {
+        authListener?.subscription?.unsubscribe();
+      };
+    }
   }, []);
 
   const login = async (email: string, password: string, role?: string) => {

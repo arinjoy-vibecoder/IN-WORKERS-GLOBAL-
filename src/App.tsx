@@ -54,21 +54,31 @@ import { AdminAuditLogsPage } from './pages/AdminAuditLogsPage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { AdminAdminsPage } from './pages/AdminAdminsPage';
 
+const normalizePath = (p: string): string => {
+  if (!p) return '/';
+  let clean = p.split('?')[0].split('#')[0];
+  if (clean.length > 1 && clean.endsWith('/')) {
+    clean = clean.slice(0, -1);
+  }
+  return clean || '/';
+};
+
 const AppRoutes: React.FC = () => {
-  const [currentPath, setCurrentPath] = useState<string>(window.location.pathname || '/');
+  const [currentPath, setCurrentPath] = useState<string>(() => normalizePath(window.location.pathname));
   const { user, isAuthenticated, isLoading } = useAuth();
 
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentPath(window.location.pathname || '/');
+      setCurrentPath(normalizePath(window.location.pathname));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const navigate = (path: string) => {
+    const normalized = normalizePath(path);
     window.history.pushState({}, '', path);
-    setCurrentPath(path);
+    setCurrentPath(normalized);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -188,14 +198,29 @@ const AppRoutes: React.FC = () => {
     case '/employer/settings':
       return requireAuth('employer', <EmployerSettingsPage currentPath={currentPath} navigate={navigate} />);
 
-    // Hidden Private Admin Portal Routes
+    // General Dashboard Alias
+    case '/dashboard':
+      if (isAuthenticated && isAdmin(user)) {
+        return <AdminDashboardPage currentPath={currentPath} navigate={navigate} />;
+      }
+      if (user?.role === 'employer') {
+        return <EmployerDashboardPage currentPath={currentPath} navigate={navigate} />;
+      }
+      if (user?.role === 'worker') {
+        return <WorkerDashboardPage currentPath={currentPath} navigate={navigate} />;
+      }
+      return <LoginPage currentPath={currentPath} navigate={navigate} />;
+
+    // Hidden Private Admin Portal Routes & Aliases
     case '/admin':
     case '/admin/login':
+    case '/admin-login':
       if (isAuthenticated && isAdmin(user)) {
         return <AdminDashboardPage currentPath={currentPath} navigate={navigate} />;
       }
       return <AdminLoginPage currentPath={currentPath} navigate={navigate} />;
     case '/admin/dashboard':
+    case '/admin-panel':
       return requireAdmin(<AdminDashboardPage currentPath={currentPath} navigate={navigate} />);
     case '/admin/admins':
       return requireAdmin(<AdminAdminsPage currentPath={currentPath} navigate={navigate} />);

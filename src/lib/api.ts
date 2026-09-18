@@ -3,6 +3,7 @@ import {
   Notification, TaskCategory, Report, PlatformSettings, AuditLog, 
   UserRole, SubmissionStatus, TaskStatus, WithdrawalStatus
 } from '../types';
+import { supabase, isSupabaseConfigured } from './supabase';
 
 // ============================================================================
 // DATA NORMALIZATION & MAPPERS
@@ -226,7 +227,11 @@ async function request<T = any>(endpoint: string, options: RequestInit = {}): Pr
   if (token) headers['Authorization'] = `Bearer ${token}`;
   if (userId) headers['X-User-Id'] = userId;
 
-  const res = await fetch(endpoint, {
+  const metaEnv = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
+  const apiBase = metaEnv?.VITE_API_URL || metaEnv?.VITE_API_BASE_URL || '';
+  const fullUrl = endpoint.startsWith('http') ? endpoint : (apiBase ? `${apiBase.replace(/\/$/, '')}${endpoint}` : endpoint);
+
+  const res = await fetch(fullUrl, {
     ...options,
     headers,
   });
@@ -248,6 +253,10 @@ async function request<T = any>(endpoint: string, options: RequestInit = {}): Pr
   if (contentType && contentType.includes('application/json')) {
     return res.json();
   }
+  // Prevent HTML 200 response (from Netlify SPA fallback) from returning as valid data for API routes
+  if (contentType && contentType.includes('text/html') && endpoint.startsWith('/api/')) {
+    throw new Error(`API endpoint not found: ${endpoint}`);
+  }
   return (await res.text()) as any;
 }
 
@@ -263,32 +272,84 @@ export const api = {
   async login(email: string, password: string, role?: string): Promise<{ user: User; token: string }> {
     const cleanEmail = email.trim().toLowerCase();
 
-    try {
-      const data = await request<{ user: any; token: string }>('/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: cleanEmail, password, role })
-      });
-
-      const user = mapDbToUser(data.user);
-      localStorage.setItem('inworkers_user', JSON.stringify(user));
-      localStorage.setItem('inworkers_token', data.token);
-      localStorage.setItem('taskpulse_user', JSON.stringify(user));
-      localStorage.setItem('taskpulse_token', data.token);
-      localStorage.setItem('auth_token', data.token);
-
-      return { user, token: data.token };
-    } catch (err: any) {
-      // If designated super admin, try admin login endpoint
-      if (cleanEmail === 'uvmax16xcars@gmail.com') {
-        const adminRes = await this.adminLogin(cleanEmail, password);
-        return { user: adminRes.user, token: adminRes.token };
-      }
-      throw err;
+    // If designated super admin, route directly to admin login flow
+    if (cleanEmail === 'uvmax16xcars@gmail.com') {
+      const adminRes = await this.adminLogin(cleanEmail, password);
+      return { user: adminRes.user, token: adminRes.token };
     }
+
+    // Try Supabase auth if configured
+    if (isSupabaseConfigured()) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password
+        });
+
+        if (!error && data?.user) {
+          const supaUser = data.user;
+          const userRole = (supaUser.app_metadata?.role || supaUser.user_metadata?.role || role || 'worker') as UserRole;
+          const isSuper = Boolean(supaUser.app_metadata?.isSuperAdmin || supaUser.user_metadata?.isSuperAdmin || cleanEmail === 'uvmax16xcars@gmail.com');
+
+          const user: User = {
+            id: supaUser.id,
+            email: supaUser.email || cleanEmail,
+            name: supaUser.user_metadata?.name || supaUser.user_metadata?.full_name || 'Member',
+            role: userRole,
+            status: 'active',
+            avatarUrl: supaUser.user_metadata?.avatar_url,
+            isSuperAdmin: isSuper,
+            mustChangePassword: false,
+            createdAt: supaUser.created_at || new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+
+          const token = data.session?.access_token || `token_${user.id}_${Date.now()}`;
+          localStorage.setItem('inworkers_user', JSON.stringify(user));
+          localStorage.setItem('inworkers_token', token);
+          localStorage.setItem('taskpulse_user', JSON.stringify(user));
+          localStorage.setItem('taskpulse_token', token);
+          localStorage.setItem('auth_token', token);
+
+          request('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: cleanEmail, password, role })
+          }).catch(() => {});
+
+          return { user, token };
+        } else if (error) {
+          if (error.message.toLowerCase().includes('invalid login credentials') || error.message.toLowerCase().includes('invalid')) {
+            throw new Error('Invalid email or password');
+          }
+        }
+      } catch (supaErr: any) {
+        if (supaErr.message.includes('Invalid email or password') || supaErr.message.includes('Invalid administrator')) {
+          throw supaErr;
+        }
+      }
+    }
+
+    // Fallback to server API if reachable
+    const data = await request<{ user: any; token: string }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: cleanEmail, password, role })
+    });
+
+    const user = mapDbToUser(data.user);
+    localStorage.setItem('inworkers_user', JSON.stringify(user));
+    localStorage.setItem('inworkers_token', data.token);
+    localStorage.setItem('taskpulse_user', JSON.stringify(user));
+    localStorage.setItem('taskpulse_token', data.token);
+    localStorage.setItem('auth_token', data.token);
+
+    return { user, token: data.token };
   },
 
   async logout(): Promise<void> {
     try {
+      if (isSupabaseConfigured()) {
+        await supabase.auth.signOut().catch(() => {});
+      }
       await request('/api/auth/logout', { method: 'POST' }).catch(() => {});
     } finally {
       localStorage.removeItem('inworkers_user');
@@ -316,24 +377,84 @@ export const api = {
   },
 
   async getMe(): Promise<User | null> {
-    const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
-    if (!token) return null;
+    // 1. If Supabase configured, check active session first
+    if (isSupabaseConfigured()) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          const supaUser = session.user;
+          const isSuper = Boolean(supaUser.app_metadata?.isSuperAdmin || supaUser.user_metadata?.isSuperAdmin || supaUser.email?.toLowerCase() === 'uvmax16xcars@gmail.com');
+          const appRole = supaUser.app_metadata?.role;
+          const userRole = supaUser.user_metadata?.role;
+          const role = (isSuper || appRole === 'super_admin' || userRole === 'super_admin') ? 'super_admin' : (appRole || userRole || 'worker');
 
-    try {
-      const res = await request<{ user: any }>('/api/auth/me');
-      if (res?.user) {
-        const user = mapDbToUser(res.user);
-        localStorage.setItem('inworkers_user', JSON.stringify(user));
-        localStorage.setItem('taskpulse_user', JSON.stringify(user));
-        return user;
-      }
-    } catch (err) {
-      // Return cached user if network temporarily fails
-      const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
-      if (cached) {
-        try { return JSON.parse(cached); } catch {}
+          // Read cached details if present
+          const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+          let parsedCached: any = null;
+          if (cached) {
+            try { parsedCached = JSON.parse(cached); } catch {}
+          }
+
+          const user: User = {
+            id: supaUser.id,
+            email: supaUser.email || '',
+            name: supaUser.user_metadata?.name || supaUser.user_metadata?.full_name || parsedCached?.name || (role.includes('admin') ? 'Super Admin' : 'User'),
+            role: role as any,
+            status: 'active',
+            avatarUrl: supaUser.user_metadata?.avatar_url || parsedCached?.avatarUrl,
+            isSuperAdmin: isSuper,
+            mustChangePassword: false,
+            workerProfile: parsedCached?.workerProfile,
+            employerProfile: parsedCached?.employerProfile,
+            permissions: role.includes('admin') ? [
+              'manage_users', 'manage_workers', 'manage_employers', 'manage_tasks',
+              'create_platform_tasks', 'review_campaigns', 'review_submissions',
+              'manage_withdrawals', 'manage_wallets', 'manage_reports',
+              'manage_categories', 'manage_settings', 'view_analytics', 'manage_admins'
+            ] : [],
+            createdAt: supaUser.created_at || new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+
+          return user;
+        }
+      } catch (e) {
+        console.warn('Supabase session inspection error:', e);
       }
     }
+
+    // 2. Try server API with token
+    const token = localStorage.getItem('inworkers_token') || localStorage.getItem('taskpulse_token') || localStorage.getItem('auth_token');
+    if (token) {
+      try {
+        const res = await request<{ user: any }>('/api/auth/me');
+        if (res?.user && typeof res.user === 'object') {
+          const user = mapDbToUser(res.user);
+          localStorage.setItem('inworkers_user', JSON.stringify(user));
+          localStorage.setItem('taskpulse_user', JSON.stringify(user));
+          return user;
+        }
+      } catch (err) {
+        // Fall back to cached local storage user if network fails or on static Netlify
+        const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+        if (cached) {
+          try {
+            const parsed = JSON.parse(cached);
+            if (parsed?.id && parsed?.email) return parsed;
+          } catch {}
+        }
+      }
+    }
+
+    // 3. Fallback to cached user
+    const cached = localStorage.getItem('inworkers_user') || localStorage.getItem('taskpulse_user');
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed?.id && parsed?.email) return parsed;
+      } catch {}
+    }
+
     return null;
   },
 
@@ -559,24 +680,130 @@ export const api = {
   // --------------------------------------------------------------------------
 
   async adminLogin(email: string, password: string): Promise<{ success: boolean; user: User; token: string; mustChangePassword?: boolean }> {
-    const res = await request<any>('/api/auth/admin-login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password })
-    });
+    const cleanEmail = email.trim().toLowerCase();
 
-    const user = mapDbToUser(res.user);
-    localStorage.setItem('inworkers_user', JSON.stringify(user));
-    localStorage.setItem('inworkers_token', res.token);
-    localStorage.setItem('taskpulse_user', JSON.stringify(user));
-    localStorage.setItem('taskpulse_token', res.token);
-    localStorage.setItem('auth_token', res.token);
+    // 1. Direct Supabase Production Authentication
+    if (isSupabaseConfigured()) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password
+        });
 
-    return {
-      success: true,
-      user,
-      token: res.token,
-      mustChangePassword: Boolean(res.mustChangePassword)
-    };
+        if (error) {
+          const msg = error.message || '';
+          if (msg.toLowerCase().includes('invalid login credentials') || msg.toLowerCase().includes('invalid')) {
+            throw new Error('Invalid administrator email or password.');
+          }
+          if (msg.toLowerCase().includes('email not confirmed')) {
+            throw new Error('Email address is not confirmed. Please check your email inbox.');
+          }
+          throw new Error(msg);
+        }
+
+        if (!data?.user) {
+          throw new Error('No user profile returned from Supabase.');
+        }
+
+        const supaUser = data.user;
+        const isSuper = Boolean(supaUser.app_metadata?.isSuperAdmin || supaUser.user_metadata?.isSuperAdmin || cleanEmail === 'uvmax16xcars@gmail.com');
+        const appRole = supaUser.app_metadata?.role;
+        const userRole = supaUser.user_metadata?.role;
+        const isAdminUser = isSuper || appRole === 'admin' || appRole === 'super_admin' || userRole === 'admin' || userRole === 'super_admin';
+
+        if (!isAdminUser) {
+          await supabase.auth.signOut().catch(() => {});
+          throw new Error('Access denied. This account does not possess administrator privileges.');
+        }
+
+        if (supaUser.user_metadata?.status === 'suspended') {
+          await supabase.auth.signOut().catch(() => {});
+          throw new Error('Administrator account is currently suspended. Please contact the platform owner.');
+        }
+
+        const role: UserRole = (isSuper || appRole === 'super_admin' || userRole === 'super_admin') ? 'super_admin' : 'admin';
+
+        const user: User = {
+          id: supaUser.id,
+          email: supaUser.email || cleanEmail,
+          name: supaUser.user_metadata?.name || supaUser.user_metadata?.full_name || (role === 'super_admin' ? 'Super Admin' : 'Admin User'),
+          role,
+          status: 'active',
+          avatarUrl: supaUser.user_metadata?.avatar_url || supaUser.user_metadata?.avatarUrl,
+          isSuperAdmin: isSuper,
+          mustChangePassword: false,
+          permissions: [
+            'manage_users', 'manage_workers', 'manage_employers', 'manage_tasks',
+            'create_platform_tasks', 'review_campaigns', 'review_submissions',
+            'manage_withdrawals', 'manage_wallets', 'manage_reports',
+            'manage_categories', 'manage_settings', 'view_analytics', 'manage_admins'
+          ],
+          createdAt: supaUser.created_at || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+
+        const token = data.session?.access_token || `token_${user.id}_${Date.now()}`;
+
+        localStorage.setItem('inworkers_user', JSON.stringify(user));
+        localStorage.setItem('inworkers_token', token);
+        localStorage.setItem('taskpulse_user', JSON.stringify(user));
+        localStorage.setItem('taskpulse_token', token);
+        localStorage.setItem('auth_token', token);
+
+        // Notify backend server asynchronously if available (silent catch)
+        request('/api/auth/admin-login', {
+          method: 'POST',
+          body: JSON.stringify({ email: cleanEmail, password })
+        }).catch(() => {});
+
+        return {
+          success: true,
+          user,
+          token,
+          mustChangePassword: false
+        };
+      } catch (authErr: any) {
+        if (
+          authErr.message.includes('Invalid administrator') ||
+          authErr.message.includes('Access denied') ||
+          authErr.message.includes('suspended') ||
+          authErr.message.includes('not confirmed')
+        ) {
+          throw authErr;
+        }
+        if (authErr.message.toLowerCase().includes('failed to fetch') || authErr.message.toLowerCase().includes('network')) {
+          throw new Error('Unable to connect to Supabase authentication service. Please check your network connection.');
+        }
+        throw authErr;
+      }
+    }
+
+    // 2. Fallback to server API if Supabase client is not configured
+    try {
+      const res = await request<any>('/api/auth/admin-login', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanEmail, password })
+      });
+
+      const user = mapDbToUser(res.user);
+      localStorage.setItem('inworkers_user', JSON.stringify(user));
+      localStorage.setItem('inworkers_token', res.token);
+      localStorage.setItem('taskpulse_user', JSON.stringify(user));
+      localStorage.setItem('taskpulse_token', res.token);
+      localStorage.setItem('auth_token', res.token);
+
+      return {
+        success: true,
+        user,
+        token: res.token,
+        mustChangePassword: Boolean(res.mustChangePassword)
+      };
+    } catch (apiErr: any) {
+      if (apiErr.message.includes('404')) {
+        throw new Error('Authentication service endpoint not found (404). Please verify production Supabase configuration.');
+      }
+      throw apiErr;
+    }
   },
 
   async changeAdminPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string; user: User; token: string }> {

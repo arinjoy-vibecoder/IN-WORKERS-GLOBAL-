@@ -17,6 +17,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState<{ title: string; message: string; type: 'invalid' | 'unauthorized' | 'network' | 'generic' } | null>(null);
 
   // Password change state for first-time login
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -32,7 +33,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
+    setAuthError(null);
+
+    if (!email.trim() || !password) {
+      setAuthError({
+        title: 'Validation Error',
+        message: 'Both administrator email and password are required to continue.',
+        type: 'invalid'
+      });
       showToast('Validation Error', 'Email and password required', 'error');
       return;
     }
@@ -55,7 +63,36 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
         navigate('/admin/dashboard');
       }
     } catch (err: any) {
-      showToast('Access Denied', err.message, 'error');
+      const msg = err?.message || 'Authentication failed';
+      if (msg.toLowerCase().includes('invalid') || msg.toLowerCase().includes('credentials')) {
+        setAuthError({
+          title: 'Invalid Credentials',
+          message: 'The administrator email or password you entered is incorrect.',
+          type: 'invalid'
+        });
+        showToast('Authentication Error', 'Invalid administrator email or password.', 'error');
+      } else if (msg.toLowerCase().includes('access denied') || msg.toLowerCase().includes('privileges') || msg.toLowerCase().includes('unauthorized')) {
+        setAuthError({
+          title: 'Access Denied',
+          message: 'This account does not have administrative privileges on IN Workers Global.',
+          type: 'unauthorized'
+        });
+        showToast('Access Denied', 'This account does not have administrator privileges.', 'error');
+      } else if (msg.toLowerCase().includes('network') || msg.toLowerCase().includes('connect') || msg.toLowerCase().includes('failed to fetch')) {
+        setAuthError({
+          title: 'Connection Error',
+          message: 'Unable to reach the Supabase authentication server. Please check your network connection.',
+          type: 'network'
+        });
+        showToast('Connection Error', 'Authentication server unreachable.', 'error');
+      } else {
+        setAuthError({
+          title: 'Authentication Failed',
+          message: msg,
+          type: 'generic'
+        });
+        showToast('Access Denied', msg, 'error');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -158,6 +195,16 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ currentPath, nav
         ) : (
           /* Normal Private Admin Login Form */
           <div className="space-y-5">
+            {authError && (
+              <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-2xl flex items-start space-x-3 text-xs text-rose-300 animate-fade-in">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-rose-200">{authError.title}</div>
+                  <div className="text-[11px] text-rose-300/90 leading-relaxed">{authError.message}</div>
+                </div>
+              </div>
+            )}
+
             <form onSubmit={handleAdminLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Administrator Email</label>
